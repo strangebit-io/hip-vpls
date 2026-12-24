@@ -80,7 +80,7 @@ class FIB():
             return self.fib_broadcast;
         #logging.debug("Searching for the next hop")
         # Multicast address
-        if dmac[5] & 0x1:
+        if dmac[0] & 0x1:
             #logging.debug("Multicast frame....");
             return self.fib_broadcast;
         # Unicast
