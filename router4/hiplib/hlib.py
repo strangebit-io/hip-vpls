@@ -2537,7 +2537,7 @@ class HIPLib():
                         sv = self.state_variables.get(Utils.ipv6_bytes_to_hex_formatted(ihit),
                             Utils.ipv6_bytes_to_hex_formatted(rhit))
                     sv.closed_timeout = time.time() + self.config["general"]["UAL"] + 2*self.config["general"]["MSL"];
-            elif hip_packet.get_packet_type == HIP.HIP_CLOSE_ACK_PACKET:
+            elif hip_packet.get_packet_type() == HIP.HIP_CLOSE_ACK_PACKET:
                 logging.info("CLOSE ACK packet");
                 if hip_state.is_r2_sent() or hip_state.is_established() or hip_state.is_i1_sent() or hip_state.is_i2_sent() or hip_state.is_unassociated() or hip_state.is_closing():
                     logging.debug("Dropping packet");
