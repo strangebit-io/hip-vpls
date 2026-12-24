@@ -99,7 +99,7 @@ class FIB():
             and dmac[2] == 0xFF and dmac[1] == 0xFF and dmac[0] == 0xFF:
             return;
         # Multicast address
-        if dmac[5] & 0x1:
+        if dmac[0] & 0x1:
             return;
         mac_str = hexlify(dmac).decode("ascii");
         dmac = int.from_bytes(dmac, byteorder="little")
