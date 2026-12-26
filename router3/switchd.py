@@ -95,7 +95,7 @@ import copy
 
 # Configure logging to console and file
 logging.basicConfig(
-    level=logging.ERROR,
+    level=os.environ.get("HIP_VPLS_LOG_LEVEL", "ERROR"),
     format="%(asctime)s [%(levelname)s] %(message)s",
     handlers=[
         logging.FileHandler("hipls.log")#,

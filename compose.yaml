@@ -1,0 +1,23 @@
+services:
+  mininet:
+    build: .
+    init: true
+    stdin_open: true
+    tty: true
+    network_mode: none
+    # Mininet creates network namespaces, veth pairs and OVS bridges.
+    cap_add:
+      - SYS_ADMIN
+      - NET_ADMIN
+    environment:
+      HIP_VPLS_MODE: ${HIP_VPLS_MODE:-threads}
+    volumes:
+      - ./hipls-mn.py:/src/hipls-mn.py:ro
+      - ./router1:/src/router1:ro
+      - ./router2:/src/router2:ro
+      - ./router3:/src/router3:ro
+      - ./router4:/src/router4:ro
+    tmpfs:
+      - /lab
+      - /run
+      - /var/lib/openvswitch

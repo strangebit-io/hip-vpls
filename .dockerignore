@@ -1,0 +1,3 @@
+# Compose mounts the lab sources at runtime. Keep keys and captures out of builds.
+*
+!deploy.sh

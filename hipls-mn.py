@@ -19,7 +19,7 @@ def dataplane_mode( router_dir ):
 
     The data-plane choice lives in router<N>/hiplib/config/config.py, so the
     topology script reads it from there rather than duplicating the setting.
-    config.py is a plain dict with no imports, so executing it is cheap/safe.
+    Loading it here also applies the same HIP_VPLS_MODE override as switchd.
     """
     cfg_path = os.path.join( os.path.dirname( os.path.abspath( __file__ ) ),
                              router_dir, "hiplib", "config", "config.py" )

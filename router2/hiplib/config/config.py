@@ -1,3 +1,5 @@
+import os
+
 config = {
 	"switch": {
 		"l2interface": "r2-eth0",
@@ -8,7 +10,7 @@ config = {
 		#   "processes" - Python data plane, RX decrypt in a separate process
 		#   "kernel"    - HIP control plane in Python; data plane in the Linux
 		#                 kernel (gretap bridge + XFRM ESP). Highest throughput.
-		"dataplane_mode": "kernel",
+		"dataplane_mode": os.environ.get("HIP_VPLS_MODE", "kernel"),
 		# Kernel data-plane interfaces (used only when dataplane_mode == "kernel").
 		# One bridge per PE; one isolated gretap pseudowire per remote peer is
 		# created automatically from the mesh + hosts files. Each pseudowire is
