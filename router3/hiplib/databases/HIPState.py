@@ -17,6 +17,7 @@
 
 # import libraries
 # Timing
+import threading
 import time
 # Utilities
 
@@ -113,12 +114,20 @@ class StateVariables():
 		self.i2_retries = 0;
 		self.i2_packet = None;
 		self.update_seq = 0;
+		self.update_lock = threading.Lock()
+		self.reset_rekey()
 		self.is_responder = True;
 		self.data_timeout = time.time() + DEFAULT_TIMEOUT_SECONDS;
 		self.ec_complete_timeout = time.time() + DEFAULT_TIMEOUT_SECONDS;
 		self.closing_timeout = time.time() + DEFAULT_TIMEOUT_SECONDS;
 		self.closed_timeout = time.time() + DEFAULT_TIMEOUT_SECONDS;
 		self.failed_timeout = time.time() + DEFAULT_TIMEOUT_SECONDS;
+
+	def reset_rekey(self):
+		self.rekey = None
+		self.last_rekey_seq = 0
+		self.last_rekey_ack = None
+		self.previous_rx = None
 
 class KeyInfo():
 	def __init__(self, info, salt, dh_group):
