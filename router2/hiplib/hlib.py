@@ -158,8 +158,8 @@ class HIPLib():
         self.spi_storage       = HIPState.Storage();
         self.hi_param_storage  = HIPState.Storage();
 
-        if self.config["general"]["rekey_after_packets"] > ((2<<32)-1):
-            self.config["general"]["rekey_after_packets"] = (2<<32)-1;
+        if self.config["general"]["rekey_after_packets"] > ((1<<32)-1):
+            self.config["general"]["rekey_after_packets"] = (1<<32)-1;
 
     def get_own_hit(self):
         return self.own_hit;
