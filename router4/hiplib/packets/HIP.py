@@ -661,9 +661,9 @@ class AckParameter(HIPParameter):
 		offset = HIP_UPDATE_ID_OFFSET;
 		for id in ids:
 			self.buffer += bytearray([0] * HIP_UPDATE_ID_LENGTH);
-			self.buffer[offset] = (id << 24) & 0xFF;
-			self.buffer[offset + 1] = (id << 16) & 0xFF;
-			self.buffer[offset + 2] = (id << 8) & 0xFF;
+			self.buffer[offset] = (id >> 24) & 0xFF;
+			self.buffer[offset + 1] = (id >> 16) & 0xFF;
+			self.buffer[offset + 2] = (id >> 8) & 0xFF;
 			self.buffer[offset + 3] = (id & 0xFF);
 			offset += HIP_UPDATE_ID_LENGTH;
 	def get_ids(self):
@@ -673,9 +673,9 @@ class AckParameter(HIPParameter):
 		ids = [];
 		while has_more_update_ids:
 			ids.append(
-				(self.buffer[HIP_UPDATE_ID_OFFSET + counter] >> 24) |
-				(self.buffer[HIP_UPDATE_ID_OFFSET + counter + 1] >> 16) |
-				(self.buffer[HIP_UPDATE_ID_OFFSET + counter + 2] >> 8) |
+				(self.buffer[HIP_UPDATE_ID_OFFSET + counter] << 24) |
+				(self.buffer[HIP_UPDATE_ID_OFFSET + counter + 1] << 16) |
+				(self.buffer[HIP_UPDATE_ID_OFFSET + counter + 2] << 8) |
 				(self.buffer[HIP_UPDATE_ID_OFFSET + counter + 3])
 				)
 			counter += 4;

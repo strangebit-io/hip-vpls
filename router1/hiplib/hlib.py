@@ -24,6 +24,8 @@ __email__ = "dmitriy.kuptsov@gmail.com"
 __status__ = "development"
 
 from binascii import hexlify
+from dataclasses import dataclass
+from secrets import compare_digest, randbits
 # Import the needed libraries
 # Stacktrace
 import traceback
@@ -83,6 +85,22 @@ from hiplib.databases import Firewall
 # Utilities
 from hiplib.utils.misc import Utils
 
+REKEY_RETRY_SECONDS = 2
+REKEY_MAX_RETRIES = 3
+
+
+@dataclass
+class _Rekey:
+    seq: int
+    spi: int
+    dh: object
+    packet: tuple
+    retry_at: float
+    retries: int = 0
+    peer_seq: int = 0
+    records: tuple = None
+
+
 class HIPLib():
     def __init__(self, config):
         self.config = config;
@@ -100,6 +118,8 @@ class HIPLib():
 
         # Security association database
         self.ip_sec_sa = SA.SecurityAssociationDatabase();
+        self._sa_lock = threading.Lock()
+        self._threads = self.config["switch"].get("dataplane_mode", "threads") == "threads"
         # Domain identifier
         self.di = DIFactory.get(self.config["resolver"]["domain_identifier"]["type"], 
             bytearray(self.config["resolver"]["domain_identifier"]["value"], encoding="ascii"));
@@ -158,8 +178,8 @@ class HIPLib():
         self.spi_storage       = HIPState.Storage();
         self.hi_param_storage  = HIPState.Storage();
 
-        if self.config["general"]["rekey_after_packets"] > ((2<<32)-1):
-            self.config["general"]["rekey_after_packets"] = (2<<32)-1;
+        if self.config["general"]["rekey_after_packets"] > ((1<<32)-1):
+            self.config["general"]["rekey_after_packets"] = (1<<32)-1;
 
     def get_own_hit(self):
         return self.own_hit;
@@ -377,6 +397,169 @@ class HIPLib():
             if hip_state.is_established():
                 sv.data_timeout = now + self.ual;
                 sv.update_timeout = now + self.config["general"]["update_timeout_s"];
+
+    def _make_update(self, sv, *, seq=None, ack=None, esp=None, dh=None):
+        """Sign keepalives, ESP rekeys and their ACKs with the original HIP keys."""
+        peer = sv.ihit if sv.is_responder else sv.rhit
+        hits = (Utils.ipv6_bytes_to_hex_formatted(sv.ihit), Utils.ipv6_bytes_to_hex_formatted(sv.rhit))
+        alg = HIT.get_responders_oga_id(sv.rhit)
+        _, key = Utils.get_keys(self.keymat_storage.get(*hits), alg,
+                                self.cipher_storage.get(*sorted(hits)), self.own_hit, peer)
+        update = HIP.UpdatePacket()
+        update.set_senders_hit(self.own_hit)
+        update.set_receivers_hit(peer)
+        update.set_next_header(HIP.HIP_IPPROTO_NONE)
+        update.set_version(HIP.HIP_VERSION)
+        if esp:
+            update.add_parameter(esp)
+        if seq is not None:
+            param = HIP.SequenceParameter()
+            param.set_id(seq)
+            update.add_parameter(param)
+        if ack is not None:
+            param = HIP.AckParameter()
+            param.set_ids([ack])
+            update.add_parameter(param)
+        if dh:
+            update.add_parameter(dh)
+        mac = HIP.MACParameter()
+        mac.set_hmac(HMACFactory.get(alg, key).digest(update.get_buffer()))
+        update.add_parameter(mac)
+        if isinstance(self.privkey, RSAPrivateKey):
+            signer = RSASHA256Signature(self.privkey.get_key_info())
+        elif isinstance(self.privkey, ECDSAPrivateKey):
+            signer = ECDSASHA384Signature(self.privkey.get_key_info())
+        elif isinstance(self.privkey, ECDSALowPrivateKey):
+            signer = ECDSASHA1Signature(self.privkey.get_key_info())
+        sig = HIP.SignatureParameter()
+        sig.set_signature_algorithm(self.config["security"]["sig_alg"])
+        sig.set_signature(signer.sign(update.get_buffer()))
+        update.add_parameter(sig)
+        update.set_checksum(Utils.hip_ipv4_checksum(sv.src, sv.dst, HIP.HIP_PROTOCOL,
+                                                     len(update.get_buffer()), update.get_buffer()))
+        ip = IPv4.IPv4Packet()
+        ip.set_version(IPv4.IPV4_VERSION)
+        ip.set_source_address(sv.src)
+        ip.set_destination_address(sv.dst)
+        ip.set_ttl(IPv4.IPV4_DEFAULT_TTL)
+        ip.set_protocol(HIP.HIP_PROTOCOL)
+        ip.set_ihl(IPv4.IPV4_IHL_NO_OPTIONS)
+        ip.set_payload(update.get_buffer())
+        return bytes(ip.get_buffer()), (Utils.ipv4_bytes_to_string(sv.dst), 0)
+
+    def _esp_records(self, sv):
+        peer = sv.ihit if sv.is_responder else sv.rhit
+        tx = self.ip_sec_sa.get_record(Utils.ipv6_bytes_to_hex_formatted(self.own_hit),
+                                       Utils.ipv6_bytes_to_hex_formatted(peer))
+        rx = self.ip_sec_sa.get_record(Utils.ipv4_bytes_to_string(sv.dst), Utils.ipv4_bytes_to_string(sv.src))
+        return tx, rx
+
+    def _rekey_info(self, sv):
+        hits = sorted(map(Utils.ipv6_bytes_to_hex_formatted, (sv.ihit, sv.rhit)))
+        return self.key_info_storage.get(*hits)
+
+    def _new_rekey(self, sv, rx, ack=None):
+        # RFC 7402 section 6.8. Advertise our new inbound SPI and a fresh DH key.
+        info = self._rekey_info(sv)
+        dh = factory.DHFactory.get(info.dh_group)
+        dh.generate_private_key()
+        dh.generate_public_key()
+        public = HIP.DHParameter()
+        public.set_group_id(info.dh_group)
+        public.add_public_value(dh.encode_public_key())
+        spi = randbits(32)
+        while spi < 256 or spi == rx.get_spi():
+            spi = randbits(32)
+        esp = HIP.ESPInfoParameter()
+        esp.set_keymat_index(0)
+        esp.set_old_spi(rx.get_spi())
+        esp.set_new_spi(spi)
+        sv.update_seq += 1
+        packet = self._make_update(sv, seq=sv.update_seq, ack=ack, esp=esp, dh=public)
+        return _Rekey(sv.update_seq, spi, dh, packet, time.monotonic() + REKEY_RETRY_SECONDS)
+
+    def _rekey_records(self, sv, pending, tx, rx, esp, public):
+        dh = pending.dh
+        value = public.get_public_value()
+        if len(value) != public.get_public_value_length():
+            return None
+        peer_key = dh.decode_public_key(value)
+        if isinstance(peer_key, int):
+            if not 1 < peer_key < dh.p - 1:
+                return None
+        else:
+            x, y, p = peer_key.x, peer_key.y, dh.modulus
+            if (len(value) != 2 * dh.get_component_length() or x >= p or y >= p or
+                    (y*y - x*x*x - dh.a*x - dh.b) % p):
+                return None
+        secret = dh.compute_shared_secret(peer_key)
+        info = self._rekey_info(sv)
+        size = tx.aes_alg.KEY_SIZE_BITS + tx.hmac_alg.LENGTH
+        material = Utils.kdf(HIT.get_responders_oga_id(sv.rhit), info.salt,
+                             Math.int_to_bytes(secret), info.info, 2 * size)
+
+        def replacement(old, spi, sender, receiver):
+            # RFC 7402 section 7 assigns block zero to the greater sender HIT.
+            # get_keys_esp selects block zero when its first argument is smaller.
+            aes, mac = old.aes_alg.ALG_ID, old.hmac_alg.ALG_ID
+            keys = Utils.get_keys_esp(material, 0, mac, aes, receiver, sender)
+            record = SA.SecurityAssociationRecord(aes, mac, *keys, old.src, old.dst)
+            record.set_spi(spi)
+            return record
+
+        peer = sv.ihit if sv.is_responder else sv.rhit
+        return (replacement(tx, esp.get_new_spi(), self.own_hit, peer),
+                replacement(rx, pending.spi, peer, self.own_hit))
+
+    def _handle_rekey(self, sv, esp, seq, ack, public):
+        """Called under update_lock only after checking both HIP authenticators."""
+        pending = sv.rekey
+        tx, rx = self._esp_records(sv)
+        reply = None
+        if seq == sv.last_rekey_seq and sv.last_rekey_ack and ack == sv.last_rekey_ack[0]:
+            return [sv.last_rekey_ack[1]]  # The final ACK was lost. Never reinstall.
+        if ack is not None and (not pending or ack != pending.seq):
+            return []
+        if esp:
+            info = self._rekey_info(sv)
+            if (seq <= sv.last_rekey_seq or esp.get_length() != 12 or esp.get_keymat_index() != 0 or
+                    esp.get_old_spi() != tx.get_spi() or esp.get_new_spi() == tx.get_spi() or
+                    esp.get_new_spi() < 256 or public.get_group_id() != info.dh_group or
+                    not public.get_public_value_length() or public.get_length() != 3 + public.get_public_value_length()):
+                return []
+            if pending and pending.peer_seq:
+                return [pending.packet] if seq == pending.peer_seq and ack is None else []
+            if ack is None:
+                # Simultaneous requests converge on the smaller HIT as initiator.
+                if pending and Utils.is_hit_smaller(self.own_hit, rx.dst):
+                    return []
+                pending = self._new_rekey(sv, rx, ack=seq)
+            records = self._rekey_records(sv, pending, tx, rx, esp, public)
+            if not records:
+                return []
+            pending.records = records
+            pending.peer_seq = seq
+            if ack is None:
+                pending.dh = None
+                sv.rekey = pending
+                return [pending.packet]
+            reply = self._make_update(sv, ack=seq)
+        elif not pending or not pending.records:
+            return []
+
+        # Both the peer's proposal and the ACK for our own proposal are present.
+        new_tx, new_rx = pending.records
+        with self._sa_lock:
+            sv.previous_rx = (rx, time.monotonic() + self.config["general"]["MSL"])
+            self.ip_sec_sa.add_record(Utils.ipv4_bytes_to_string(sv.dst), Utils.ipv4_bytes_to_string(sv.src), new_rx)
+            self.ip_sec_sa.add_record(Utils.ipv6_bytes_to_hex_formatted(self.own_hit),
+                                      Utils.ipv6_bytes_to_hex_formatted(rx.dst), new_tx)
+        sv.last_rekey_seq = pending.peer_seq
+        sv.last_rekey_ack = (ack, reply) if reply else None
+        sv.rekey = None
+        sv.update_timeout = time.time() + self.config["general"]["update_timeout_s"]
+        logging.info("ESP rekey complete for %s", Utils.ipv4_bytes_to_string(sv.dst))
+        return [reply] if reply else []
 
     def process_hip_packet(self, packet):
         try:
@@ -1872,6 +2055,7 @@ class HIPLib():
                     sv = self.state_variables.get(Utils.ipv6_bytes_to_hex_formatted(ihit),
                         Utils.ipv6_bytes_to_hex_formatted(rhit));
 
+                sv.reset_rekey()
                 sv.ec_complete_timeout = time.time() + self.config["general"]["EC"];
             elif hip_packet.get_packet_type() == HIP.HIP_R2_PACKET:
                 
@@ -2013,6 +2197,7 @@ class HIPLib():
                 
                 if not signature_alg.verify(signature_param.get_signature(), bytearray(buf)):
                     logging.critical("Invalid signature. Dropping the packet");
+                    return []
                 else:
                     logging.debug("Signature is correct");
 
@@ -2099,6 +2284,7 @@ class HIPLib():
                 else:
                     sv = self.state_variables.get(Utils.ipv6_bytes_to_hex_formatted(ihit),
                         Utils.ipv6_bytes_to_hex_formatted(rhit));
+                sv.reset_rekey()
                 sv.data_timeout = time.time() + self.config["general"]["UAL"];
                 #sv.state = HIPState.HIP_STATE_ESTABLISHED;
             elif hip_packet.get_packet_type() == HIP.HIP_UPDATE_PACKET:
@@ -2118,7 +2304,7 @@ class HIPLib():
                 signature_param  = None;
                 mac_param        = None;
                 dh_param         = None;
-                esp_info         = None;
+                esp_info_param   = None
 
                 if Utils.is_hit_smaller(rhit, ihit):
                     sv = self.state_variables.get(Utils.ipv6_bytes_to_hex_formatted(rhit),
@@ -2181,32 +2367,17 @@ class HIPLib():
                     logging.debug("Missing signature parameter");
                     return [];
                 
-                hip_update_packet = HIP.UpdatePacket();
-                hip_update_packet.set_senders_hit(ihit);
-                hip_update_packet.set_receivers_hit(rhit);
-                hip_update_packet.set_next_header(HIP.HIP_IPPROTO_NONE);
-                hip_update_packet.set_version(HIP.HIP_VERSION);
-                hip_update_packet.set_length(HIP.HIP_DEFAULT_PACKET_LENGTH);
-
-                # Compute HMAC here
-                buf = bytearray([]);
-                # ACK 449
-				# SEQ 385
-				# HMAC 61505
-				# Sign 61697
-
-                if ack_param:
-                    buf += ack_param.get_byte_buffer();
-                
-                if seq_param:
-                    buf += seq_param.get_byte_buffer();
-
-                original_length = hip_update_packet.get_length();
-                packet_length = original_length * 8 + len(buf);
-                hip_update_packet.set_length(int(packet_length / 8));
-                buf = hip_update_packet.get_buffer() + buf;
-
-                if hmac.digest(bytearray(buf)) != mac_param.get_hmac():
+                # Reject duplicate, reordered or unrecognized TLVs. Authenticate the
+                # complete UPDATE body, including both ESP_INFO and DIFFIE_HELLMAN.
+                raw = hip_packet.get_buffer()
+                signed = HIP.UpdatePacket(bytearray(raw[:HIP.HIP_PARAMETERS_OFFSET]))
+                for param in (esp_info_param, seq_param, ack_param, dh_param):
+                    if param:
+                        signed.add_parameter(param)
+                body = signed.get_buffer()[HIP.HIP_PARAMETERS_OFFSET:]
+                if raw[HIP.HIP_PARAMETERS_OFFSET:] != body + mac_param.get_byte_buffer() + signature_param.get_byte_buffer():
+                    return []
+                if not compare_digest(hmac.digest(signed.get_buffer()), mac_param.get_hmac()):
                     if ack_param:
                         logging.critical("Invalid HMAC (UPDATE ACK packet). Dropping the packet %s %s" % (src_str, dst_str))
                     else:
@@ -2223,113 +2394,32 @@ class HIPLib():
                 elif isinstance(responders_public_key, ECDSALowPublicKey):
                     signature_alg = ECDSASHA1Signature(responders_public_key.get_key_info());
 
-                hip_update_packet = HIP.UpdatePacket();
-                hip_update_packet.set_senders_hit(ihit);
-                hip_update_packet.set_receivers_hit(rhit);
-                hip_update_packet.set_next_header(HIP.HIP_IPPROTO_NONE);
-                hip_update_packet.set_version(HIP.HIP_VERSION);
-                hip_update_packet.set_length(HIP.HIP_DEFAULT_PACKET_LENGTH);
-
-                buf = bytearray([]);
-                # ACK 449
-				# SEQ 385
-				# HMAC 61505
-				# Sign 61697
-                
-                if ack_param:
-                    buf += ack_param.get_byte_buffer();
-                
-                if seq_param:
-                    buf += seq_param.get_byte_buffer();
-                
-                buf += mac_param.get_byte_buffer();
-
-                original_length = hip_update_packet.get_length();
-                packet_length = original_length * 8 + len(buf);
-                hip_update_packet.set_length(int(packet_length / 8));
-                buf = hip_update_packet.get_buffer() + buf;
-
-                if not signature_alg.verify(signature_param.get_signature(), bytearray(buf)):
+                signed.add_parameter(mac_param)
+                if not signature_alg.verify(signature_param.get_signature(), signed.get_buffer()):
                     logging.critical("Invalid signature. Dropping the packet");
                     return [];
                 else:
                     logging.debug("Signature is correct");
 
-                if ack_param:
-                    logging.debug("This is a response to a UPDATE. Skipping pong...");
-                    return [];
-                # UPDATE ACK packet outgoing, RHIT - own HIT (Initiator), IHIT - recipient
-                # OUT DIRECTION
-                if sv.is_responder:
-                    (aes_key, hmac_key) = Utils.get_keys(keymat, hmac_alg, cipher_alg, sv.rhit, sv.ihit);
-                else:
-                    (aes_key, hmac_key) = Utils.get_keys(keymat, hmac_alg, cipher_alg, sv.ihit, sv.rhit);
-                #(aes_key, hmac_key) = Utils.get_keys(keymat, hmac_alg, cipher_alg, sv.rhit, sv.ihit);
-
-                hmac = HMACFactory.get(hmac_alg, hmac_key);
-
-                hip_update_packet = HIP.UpdatePacket();
-                hip_update_packet.set_senders_hit(rhit);
-                hip_update_packet.set_receivers_hit(ihit);
-                hip_update_packet.set_next_header(HIP.HIP_IPPROTO_NONE);
-                hip_update_packet.set_version(HIP.HIP_VERSION);
-                hip_update_packet.set_length(HIP.HIP_DEFAULT_PACKET_LENGTH);
-
-                ack_param = HIP.AckParameter();
-                ack_param.set_ids([seq_param.get_id()]);
-                hip_update_packet.add_parameter(ack_param);
-
-                mac_param = HIP.MACParameter();
-                mac_param.set_hmac(hmac.digest(bytearray(hip_update_packet.get_buffer())));
-                hip_update_packet.add_parameter(mac_param);
-
-                if isinstance(self.privkey, RSAPrivateKey):
-                    signature_alg = RSASHA256Signature(self.privkey.get_key_info());
-                elif isinstance(self.privkey, ECDSAPrivateKey):
-                    signature_alg = ECDSASHA384Signature(self.privkey.get_key_info());
-                elif isinstance(self.privkey, ECDSALowPrivateKey):
-                    signature_alg = ECDSASHA1Signature(self.privkey.get_key_info());
-
-                signature = signature_alg.sign(bytearray(hip_update_packet.get_buffer()));
-
-                signature_param = HIP.SignatureParameter();
-                signature_param.set_signature_algorithm(self.config["security"]["sig_alg"]);
-                signature_param.set_signature(signature);
-
-                hip_update_packet.add_parameter(signature_param);
-
-                # Swap the addresses
-                temp = src;
-                src = dst;
-                dst = temp;
-
-                # Create IPv4 packet
-                ipv4_packet = IPv4.IPv4Packet();
-                ipv4_packet.set_version(IPv4.IPV4_VERSION);
-                ipv4_packet.set_destination_address(dst);
-                ipv4_packet.set_source_address(src);
-                ipv4_packet.set_ttl(IPv4.IPV4_DEFAULT_TTL);
-                ipv4_packet.set_protocol(HIP.HIP_PROTOCOL);
-                ipv4_packet.set_ihl(IPv4.IPV4_IHL_NO_OPTIONS);
-
-                # Calculate the checksum
-                checksum = Utils.hip_ipv4_checksum(
-                    src, 
-                    dst, 
-                    HIP.HIP_PROTOCOL, 
-                    hip_update_packet.get_length() * 8 + 8, 
-                    hip_update_packet.get_buffer());
-                hip_update_packet.set_checksum(checksum);
-                ipv4_packet.set_payload(hip_update_packet.get_buffer());
-                # Send the packet
-                dst_str = Utils.ipv4_bytes_to_string(dst);
-                src_str = Utils.ipv4_bytes_to_string(src);
-                
-                logging.debug("Sending UPDATE ACK packet %s" % (dst_str));
-                response.append((bytearray(ipv4_packet.get_buffer()), (dst_str.strip(), 0)))
-
-                if hip_state.is_r2_sent():
-                    hip_state.established();
+                if (seq_param and seq_param.get_length() != 4) or (ack_param and ack_param.get_length() != 4):
+                    return []
+                seq = seq_param.get_id() if seq_param else None
+                ack = ack_param.get_ids()[0] if ack_param else None
+                with sv.update_lock:
+                    if not (hip_state.is_established() or hip_state.is_r2_sent()):
+                        return []
+                    if esp_info_param or dh_param:
+                        if not (self._threads and esp_info_param and dh_param and seq_param):
+                            return []
+                        response = self._handle_rekey(sv, esp_info_param, seq, ack, dh_param)
+                    elif ack_param:
+                        if seq_param or not sv.rekey:
+                            return []
+                        return self._handle_rekey(sv, None, None, ack, None)
+                    elif seq_param:
+                        response = [self._make_update(sv, ack=seq)]
+                    if response and hip_state.is_r2_sent():
+                        hip_state.established()
             elif hip_packet.get_packet_type() == HIP.HIP_NOTIFY_PACKET:
                 logging.info("NOTIFY packet");
                 if hip_state.is_i1_sent() or hip_state.is_i2_sent() or hip_state.is_unassociated() or hip_state.is_closing() or hip_state.closed():
@@ -2697,13 +2787,9 @@ class HIPLib():
 
             #logging.debug("Got packet from %s to %s of %d bytes" % (src_str, dst_str, len(buf)));
             # Get SA record and construct the ESP payload
-            sa_record   = self.ip_sec_sa.get_record(src_str, dst_str);
+            sa_record = self.ip_sec_sa.get_record(src_str, dst_str)
             if not sa_record:
-                return (None, None, None) 
-            hmac_alg    = sa_record.get_hmac_alg();
-            cipher      = sa_record.get_aes_alg();
-            hmac_key    = sa_record.get_hmac_key();
-            cipher_key  = sa_record.get_aes_key();
+                return (None, None, None)
             ihit        = sa_record.get_src();
             rhit        = sa_record.get_dst();
 
@@ -2717,7 +2803,19 @@ class HIPLib():
                 sa_key_first, sa_key_second = ihit_hex, rhit_hex;
             sv = self.state_variables.get(sa_key_first, sa_key_second);
 
-            sv.data_timeout = time.time() + self.ual;
+            if not sv:
+                return (None, None, None)
+            if ip_sec_packet.get_spi() != sa_record.get_spi():
+                previous = sv.previous_rx
+                if not previous:
+                    return (None, None, None)
+                sa_record, expires = previous
+                if time.monotonic() >= expires or ip_sec_packet.get_spi() != sa_record.get_spi():
+                    return (None, None, None)
+            hmac_alg = sa_record.get_hmac_alg()
+            cipher = sa_record.get_aes_alg()
+            hmac_key = sa_record.get_hmac_key()
+            cipher_key = sa_record.get_aes_key()
             """
             logging.debug(hexlify(ihit))
             logging.debug(hexlify(rhit))
@@ -2741,10 +2839,15 @@ class HIPLib():
             _t = perf_counter()
             _computed_icv = hmac_alg.digest(ip_sec_packet.get_byte_buffer()[:-hmac_alg.LENGTH])
             perfstats.record("rx_hmac", perf_counter() - _t)
-            if icv != _computed_icv:
+            if not compare_digest(icv, _computed_icv):
                 logging.critical("Invalid ICV in IPSec packet");
                 return  (None, None, None);
 
+            sv.data_timeout = time.time() + self.ual
+            if sv.previous_rx:
+                with self._sa_lock:
+                    if sa_record is self.ip_sec_sa.get_record(src_str, dst_str):
+                        sv.previous_rx = None
             padded_data = ip_sec_packet.get_payload()[:-hmac_alg.LENGTH];
             #logging.debug("Encrypted padded data");
             #logging.debug(padded_data);
@@ -2775,9 +2878,10 @@ class HIPLib():
             
 
             hip_state = self.hip_state_machine.get(sa_key_first, sa_key_second);
-            if not hip_state:
+            if not hip_state or not (hip_state.is_established() or hip_state.is_r2_sent()):
                 return (None, None, None);
-            hip_state.established();
+            if hip_state.is_r2_sent():
+                hip_state.established()
             #logging.debug("Sending IPv6 packet to %s" % (Utils.ipv6_bytes_to_hex_formatted(ihit)));
             #hip_tun.write(bytearray(ipv6_packet.get_buffer()));
             if ihit != self.own_hit:
@@ -2907,11 +3011,15 @@ class HIPLib():
                 sv.data_timeout = time.time() + self.ual;
 
                 # Get SA record and construct the ESP payload
-                try:
-                    sa_record  = self.ip_sec_sa.get_record(ihit_str, rhit_str);
-                except:
-                    sa_record  = self.ip_sec_sa.get_record(rhit_str, ihit_str);
-                seq        = sa_record.get_sequence();
+                with self._sa_lock:
+                    try:
+                        sa_record = self.ip_sec_sa.get_record(ihit_str, rhit_str)
+                    except KeyError:
+                        sa_record = self.ip_sec_sa.get_record(rhit_str, ihit_str)
+                    seq = sa_record.get_sequence()
+                    if seq > 0xffffffff:
+                        return []  # Never wrap an ESP sequence under the same key.
+                    sa_record.increment_sequence()
                 spi        = sa_record.get_spi();
                 hmac_alg   = sa_record.get_hmac_alg();
                 cipher     = sa_record.get_aes_alg();
@@ -2920,7 +3028,6 @@ class HIPLib():
                 src        = sa_record.get_src();
                 dst        = sa_record.get_dst();
                 iv         = Utils.generate_random(cipher.BLOCK_SIZE);
-                sa_record.increment_sequence();
                 """
                 logging.debug("HMAC key L2 frame");
                 logging.debug(hexlify(hmac_key));
@@ -3124,8 +3231,10 @@ class HIPLib():
 
     def maintenance(self):
         response = []
-        for key in self.state_variables.keys():
-            sv = self.state_variables.get_by_key(key);
+        for key in list(self.state_variables.keys()):
+            sv = self.state_variables.get_by_key(key)
+            if not sv:
+                continue
 
             if Utils.is_hit_smaller(sv.rhit, sv.ihit):
                 hip_state = self.hip_state_machine.get(Utils.ipv6_bytes_to_hex_formatted(sv.rhit), 
@@ -3134,7 +3243,36 @@ class HIPLib():
                 hip_state = self.hip_state_machine.get(Utils.ipv6_bytes_to_hex_formatted(sv.ihit), 
                     Utils.ipv6_bytes_to_hex_formatted(sv.rhit));
             if hip_state.is_established():
-                if time.time() >= sv.data_timeout:
+                with sv.update_lock:
+                    pending = sv.rekey
+                    now = time.monotonic()
+                    previous = sv.previous_rx
+                    if previous and now >= previous[1]:
+                        sv.previous_rx = None
+                    expired = pending and pending.retries >= REKEY_MAX_RETRIES and now >= pending.retry_at
+                    if time.time() < sv.data_timeout and not expired:
+                        if pending:
+                            if now >= pending.retry_at:
+                                response.append(pending.packet)
+                                pending.retries += 1
+                                pending.retry_at = now + REKEY_RETRY_SECONDS * 2 ** pending.retries
+                            continue
+                        if self._threads:
+                            tx, rx = self._esp_records(sv)
+                            limit = self.config["general"]["rekey_after_packets"]
+                            # The next sequence starts at one, so N frames have used 1..N.
+                            if tx.get_sequence() > (limit if limit > 0 else 0xffffffff):
+                                sv.rekey = self._new_rekey(sv, rx)
+                                response.append(sv.rekey.packet)
+                                continue
+                        if time.time() >= sv.update_timeout:
+                            sv.update_timeout = time.time() + self.config["general"]["update_timeout_s"]
+                            sv.update_seq += 1
+                            response.append(self._make_update(sv, seq=sv.update_seq))
+                        continue
+                    if expired:
+                        logging.warning("ESP rekey timed out, closing association")
+                    sv.rekey = None
                     keymat = self.keymat_storage.get(Utils.ipv6_bytes_to_hex_formatted(sv.ihit), 
                         Utils.ipv6_bytes_to_hex_formatted(sv.rhit));
                     logging.debug("Reponder's HIT %s " % (Utils.ipv6_bytes_to_hex_formatted(sv.rhit)))
@@ -3219,92 +3357,6 @@ class HIPLib():
                     response.append((bytearray(ipv4_packet.get_buffer()), (dst_str, 0)))
                     hip_state.closing();
                     sv.closing_timeout = time.time() + self.config["general"]["UAL"] + self.config["general"]["MSL"];
-                if time.time() >= sv.update_timeout:
-                    sv.update_timeout = time.time() + self.config["general"]["update_timeout_s"];
-                    keymat = self.keymat_storage.get(Utils.ipv6_bytes_to_hex_formatted(sv.ihit), 
-                        Utils.ipv6_bytes_to_hex_formatted(sv.rhit));
-                    logging.debug("Reponder's HIT %s " % (Utils.ipv6_bytes_to_hex_formatted(sv.rhit)))
-                    logging.debug("Initiator's HIT %s " % (Utils.ipv6_bytes_to_hex_formatted(sv.ihit)))
-                    hmac_alg  = HIT.get_responders_oga_id(sv.rhit);
-                    logging.debug("Using Responders's HMAC algorithm %d" % (hmac_alg))
-
-                    if Utils.is_hit_smaller(sv.rhit, sv.ihit):
-                        cipher_alg = self.cipher_storage.get(Utils.ipv6_bytes_to_hex_formatted(sv.rhit), 
-                            Utils.ipv6_bytes_to_hex_formatted(sv.ihit));
-                    else:
-                        cipher_alg = self.cipher_storage.get(Utils.ipv6_bytes_to_hex_formatted(sv.ihit), 
-                            Utils.ipv6_bytes_to_hex_formatted(sv.rhit));
-
-                    # OUTGOING
-                    if sv.is_responder:
-                        (aes_key, hmac_key) = Utils.get_keys(keymat, hmac_alg, cipher_alg, sv.rhit, sv.ihit);
-                    else:
-                        (aes_key, hmac_key) = Utils.get_keys(keymat, hmac_alg, cipher_alg, sv.ihit, sv.rhit);
-                    
-                    hmac = HMACFactory.get(hmac_alg, hmac_key);
-
-                    hip_update_packet = HIP.UpdatePacket();
-                    if sv.is_responder:
-                        hip_update_packet.set_senders_hit(sv.rhit);
-                        hip_update_packet.set_receivers_hit(sv.ihit);
-                        logging.debug("Source HIT %s " % (Utils.ipv6_bytes_to_hex_formatted(sv.rhit)))
-                        logging.debug("Destination HIT %s " % (Utils.ipv6_bytes_to_hex_formatted(sv.ihit)))
-                    else:
-                        hip_update_packet.set_senders_hit(sv.ihit);
-                        hip_update_packet.set_receivers_hit(sv.rhit);
-                        logging.debug("Source HIT %s " % (Utils.ipv6_bytes_to_hex_formatted(sv.ihit)))
-                        logging.debug("Destination HIT %s " % (Utils.ipv6_bytes_to_hex_formatted(sv.rhit)))
-                    hip_update_packet.set_next_header(HIP.HIP_IPPROTO_NONE);
-                    hip_update_packet.set_version(HIP.HIP_VERSION);
-                    hip_update_packet.set_length(HIP.HIP_DEFAULT_PACKET_LENGTH);
-
-                    sv.update_seq += 1;
-                    seq_param = HIP.SequenceParameter();
-                    seq_param.set_id(sv.update_seq);
-                    hip_update_packet.add_parameter(seq_param);
-
-                    mac_param = HIP.MACParameter();
-                    mac_param.set_hmac(hmac.digest(bytearray(hip_update_packet.get_buffer())));
-                    hip_update_packet.add_parameter(mac_param);
-
-                    if isinstance(self.privkey, RSAPrivateKey):
-                        signature_alg = RSASHA256Signature(self.privkey.get_key_info());
-                    elif isinstance(self.privkey, ECDSAPrivateKey):
-                        signature_alg = ECDSASHA384Signature(self.privkey.get_key_info());
-                    elif isinstance(self.privkey, ECDSALowPrivateKey):
-                        signature_alg = ECDSASHA1Signature(self.privkey.get_key_info());
-                    signature = signature_alg.sign(bytearray(hip_update_packet.get_buffer()));
-
-                    signature_param = HIP.SignatureParameter();
-                    signature_param.set_signature_algorithm(self.config["security"]["sig_alg"]);
-                    signature_param.set_signature(signature);
-
-                    hip_update_packet.add_parameter(signature_param);
-
-                    # Create IPv4 packet
-                    ipv4_packet = IPv4.IPv4Packet();
-                    ipv4_packet.set_version(IPv4.IPV4_VERSION);
-                    ipv4_packet.set_destination_address(sv.dst);
-                    ipv4_packet.set_source_address(sv.src);
-                    ipv4_packet.set_ttl(IPv4.IPV4_DEFAULT_TTL);
-                    ipv4_packet.set_protocol(HIP.HIP_PROTOCOL);
-                    ipv4_packet.set_ihl(IPv4.IPV4_IHL_NO_OPTIONS);
-
-                    # Calculate the checksum
-                    checksum = Utils.hip_ipv4_checksum(
-                        sv.dst, 
-                        sv.src, 
-                        HIP.HIP_PROTOCOL, 
-                        hip_update_packet.get_length() * 8 + 8, 
-                        hip_update_packet.get_buffer());
-                    hip_update_packet.set_checksum(checksum);
-                    ipv4_packet.set_payload(hip_update_packet.get_buffer());
-                    # Send the packet
-                    dst_str = Utils.ipv4_bytes_to_string(sv.dst);
-                    src_str = Utils.ipv4_bytes_to_string(sv.src);
-                    
-                    logging.debug("Sending UPDATE PACKET packet %s" % (dst_str));
-                    response.append((bytearray(ipv4_packet.get_buffer()), (dst_str, 0)))
             elif hip_state.is_i1_sent():
                 if time.time() >= sv.i1_timeout:
                     sv.i1_timeout = time.time() + self.config["general"]["i1_timeout_s"];
