@@ -124,9 +124,12 @@ class StateVariables():
 		self.closed_timeout = time.time() + DEFAULT_TIMEOUT_SECONDS
 		self.failed_timeout = time.time() + DEFAULT_TIMEOUT_SECONDS
 
-	def reset_rekey(self):
+	def reset_rekey(self, *, reset_update_id=False):
+		if reset_update_id:
+			# Both send paths increment before use. The first ID is 0 (RFC 7401, 6.11).
+			self.update_seq = -1
 		self.rekey = None
-		self.last_rekey_seq = 0
+		self.last_rekey_seq = -1
 		self.last_rekey_ack = None
 		self.previous_rx = None
 

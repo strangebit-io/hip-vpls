@@ -98,7 +98,7 @@ class _Rekey:
     packet: tuple
     retry_at: float
     retries: int = 0
-    peer_seq: int = 0
+    peer_seq: int = -1
     records: tuple = None
 
 
@@ -527,7 +527,7 @@ class HIPLib():
                     esp.get_new_spi() < 256 or public.get_group_id() != info.dh_group or
                     not public.get_public_value_length() or public.get_length() != 3 + public.get_public_value_length()):
                 return []
-            if pending and pending.peer_seq:
+            if pending and pending.peer_seq >= 0:
                 return [pending.packet] if seq == pending.peer_seq and ack is None else []
             if ack is None:
                 # Simultaneous requests converge on the smaller HIT as initiator.
@@ -2024,7 +2024,7 @@ class HIPLib():
                     sv = self.state_variables.get(Utils.ipv6_bytes_to_hex_formatted(ihit),
                         Utils.ipv6_bytes_to_hex_formatted(rhit))
 
-                sv.reset_rekey()
+                sv.reset_rekey(reset_update_id=self._threads)
                 sv.ec_complete_timeout = time.time() + self.config["general"]["EC"]
             elif hip_packet.get_packet_type() == HIP.HIP_R2_PACKET:
                 
@@ -2251,7 +2251,7 @@ class HIPLib():
                 else:
                     sv = self.state_variables.get(Utils.ipv6_bytes_to_hex_formatted(ihit),
                         Utils.ipv6_bytes_to_hex_formatted(rhit))
-                sv.reset_rekey()
+                sv.reset_rekey(reset_update_id=self._threads)
                 sv.data_timeout = time.time() + self.config["general"]["UAL"]
                 #sv.state = HIPState.HIP_STATE_ESTABLISHED;
             elif hip_packet.get_packet_type() == HIP.HIP_UPDATE_PACKET:
