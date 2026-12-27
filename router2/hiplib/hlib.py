@@ -2787,7 +2787,7 @@ class HIPLib():
 
             #logging.debug("Got packet from %s to %s of %d bytes" % (src_str, dst_str, len(buf)));
             # Get SA record and construct the ESP payload
-            sa_record = self.ip_sec_sa.get_record(src_str, dst_str)
+            sa_record = self.ip_sec_sa.get_record_or_none(src_str, dst_str)
             if not sa_record:
                 return (None, None, None)
             ihit        = sa_record.get_src();
@@ -2846,7 +2846,7 @@ class HIPLib():
             sv.data_timeout = time.time() + self.ual
             if sv.previous_rx:
                 with self._sa_lock:
-                    if sa_record is self.ip_sec_sa.get_record(src_str, dst_str):
+                    if sa_record is self.ip_sec_sa.get_record_or_none(src_str, dst_str):
                         sv.previous_rx = None
             padded_data = ip_sec_packet.get_payload()[:-hmac_alg.LENGTH];
             #logging.debug("Encrypted padded data");
@@ -3550,9 +3550,21 @@ class HIPLib():
 
     def _clear_state(self, sv):
         """
-        Clears HIP-VPLS state variables 
+        Clears HIP-VPLS state variables
         """
         try:
+            if self._threads:
+                peer = sv.ihit if sv.is_responder else sv.rhit
+                with sv.update_lock, self._sa_lock:
+                    sv.reset_rekey()
+                    self.ip_sec_sa.delete_record(Utils.ipv6_bytes_to_hex_formatted(self.own_hit),
+                                                 Utils.ipv6_bytes_to_hex_formatted(peer))
+                    # A failed exchange can share an IP pair with another peer.
+                    rx = Utils.ipv4_bytes_to_string(sv.dst), Utils.ipv4_bytes_to_string(sv.src)
+                    record = self.ip_sec_sa.get_record_or_none(*rx)
+                    if record and record.dst == peer:
+                        self.ip_sec_sa.delete_record(*rx)
+
             self.spi_storage.save(Utils.ipv6_bytes_to_hex_formatted(sv.rhit), 
                 Utils.ipv6_bytes_to_hex_formatted(sv.ihit), None);
             self.spi_storage.save(Utils.ipv6_bytes_to_hex_formatted(sv.ihit), 

@@ -63,6 +63,18 @@ class ThreadsRekey(unittest.TestCase):
         packet = send(src, dst)
         self.assertEqual(dst.process_ip_sec_packet(packet)[0], bytearray(range(60)))
 
+    def test_clear_state_removes_both_esp_records(self):
+        a, b = self.a, self.b
+        late_packet = send(a, b)
+        for node in (a, b):
+            sv = state(node)
+            sv.previous_rx = (records(node)[1], float("inf"))
+            node._clear_state(sv)
+            node._clear_state(sv)  # Cleanup is safe to repeat.
+            self.assertEqual(node.ip_sec_sa.db, {})
+            self.assertIsNone(sv.previous_rx)
+        self.assertEqual(b.process_ip_sec_packet(late_packet), (None, None, None))
+
     def test_rekey(self):
         a, b = self.a, self.b
         before = records(a)

@@ -81,5 +81,7 @@ class SecurityAssociationDatabase():
 		self.db[self.key(source, destination)] = record;
 	def get_record(self, source, destination):
 		return self.db[self.key(source, destination)];
-	def delete_record(self):
-		del self.db[self.key(source, destination)];
+	def get_record_or_none(self, source, destination):
+		return self.db.get(self.key(source, destination))
+	def delete_record(self, source, destination):
+		self.db.pop(self.key(source, destination), None)
