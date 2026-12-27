@@ -16,12 +16,12 @@ from hiplib.packets.Ethernet import EthernetFrame  # noqa: E402
 from hiplib.packets.HIP import AckParameter, HIPPacket  # noqa: E402
 
 
-def router(number):
+def router(number, mode="threads"):
     cwd = os.getcwd()
     try:
         os.chdir(ROOT / f"router{number}")
         config = runpy.run_path("hiplib/config/config.py")["config"]
-        config["switch"]["dataplane_mode"] = "threads"
+        config["switch"]["dataplane_mode"] = mode
         config["security"]["puzzle_difficulty"] = 4
         config["general"]["rekey_after_packets"] = 3
         return HIPLib(config)
@@ -50,29 +50,58 @@ def records(node):
     return node._esp_records(state(node))
 
 
+def exchange(a, b):
+    packet = send(a, b)
+    for peer in (b, a, b):
+        packet = receive(peer, packet)[0][0]
+    return receive(a, packet)
+
+
+class ESPKeyOrder(unittest.TestCase):
+    def test_initial_esp_key_order(self):
+        # RFC 7402 section 7 assigns the first ESP key pair to the larger HIT.
+        for mode in ("threads", "processes"):
+            with self.subTest(mode=mode):
+                a, b = router(1, mode), router(2, mode)
+                self.assertEqual(exchange(a, b), [])
+                material, = a.keymat_storage.storage.values()
+                i2 = HIPPacket(state(a).i2_packet.get_payload())
+                offset = i2.get_parameters()[0].get_keymat_index()
+                for sender in sorted((a, b), key=lambda node: node.own_hit, reverse=True):
+                    tx, _ = records(sender)
+                    for key in (tx.aes_key, tx.hmac_key):
+                        self.assertTrue(key == material[offset:offset + len(key)])
+                        offset += len(key)
+
+    @patch.object(logging.getLogger("hipvpls"), "disabled", True)
+    def test_kernel_esp_key_order(self):
+        high, low = sorted((router(1, "kernel"), router(2, "kernel")),
+                           key=lambda node: node.own_hit, reverse=True)
+        material = bytes(range(256))
+        for suite, key_len in ((7, 0), (8, 16), (9, 32), (12, 16)):
+            with self.subTest(suite=suite), patch("hiplib.hlib.xfrm.install_state") as install:
+                for node in (high, low):
+                    node.config["security"]["supported_esp_transform_suits"] = [suite]
+                    node.install_kernel_dataplane_sa(low.own_hit, high.own_hit, material, 128, suite)
+                self.assertEqual(install.call_count, 4)
+                key, extra, extra_len = ("key", "salt", 4) if suite == 12 else ("enc", "auth", 32)
+                for call in install.call_args_list:
+                    src, _, _, transform, keys = call.args
+                    self.assertEqual(transform, suite)
+                    offset = 128 if src == high.config["switch"]["source_ip"] else 128 + key_len + extra_len
+                    self.assertEqual(keys[key], material[offset:offset + key_len])
+                    self.assertEqual(keys[extra], material[offset + key_len:offset + key_len + extra_len])
+
+
 class ThreadsRekey(unittest.TestCase):
     def setUp(self):
         a, b = self.a, self.b = router(1), router(2)
-        packet = send(a, b)
-        for peer in (b, a, b):
-            packet = receive(peer, packet)[0][0]
-        self.assertEqual(receive(a, packet), [])
+        self.assertEqual(exchange(a, b), [])
         self.check_data(a, b)
 
     def check_data(self, src, dst):
         packet = send(src, dst)
         self.assertEqual(dst.process_ip_sec_packet(packet)[0], bytearray(range(60)))
-
-    def test_initial_esp_key_order(self):
-        # RFC 7402 section 7 assigns the first ESP key pair to the larger HIT.
-        material, = self.a.keymat_storage.storage.values()
-        i2 = HIPPacket(state(self.a).i2_packet.get_payload())
-        offset = i2.get_parameters()[0].get_keymat_index()
-        for sender in sorted((self.a, self.b), key=lambda node: node.own_hit, reverse=True):
-            tx, _ = records(sender)
-            for key in (tx.aes_key, tx.hmac_key):
-                self.assertTrue(key == material[offset:offset + len(key)])
-                offset += len(key)
 
     def test_clear_state_removes_both_esp_records(self):
         a, b = self.a, self.b

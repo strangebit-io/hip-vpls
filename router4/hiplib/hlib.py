@@ -448,12 +448,6 @@ class HIPLib():
         ip.set_payload(update.get_buffer())
         return bytes(ip.get_buffer()), (Utils.ipv4_bytes_to_string(sv.dst), 0)
 
-    def _esp_keys(self, material, index, mac, cipher, sender, receiver):
-        # RFC 7402 §7 puts the greater sender HIT first. The helper below
-        # selects the first block when its first HIT is smaller.
-        first, second = (receiver, sender) if self._threads else (sender, receiver)
-        return Utils.get_keys_esp(material, index, mac, cipher, first, second)
-
     def _esp_records(self, sv):
         peer = sv.ihit if sv.is_responder else sv.rhit
         tx = self.ip_sec_sa.get_record(Utils.ipv6_bytes_to_hex_formatted(self.own_hit),
@@ -507,7 +501,7 @@ class HIPLib():
 
         def replacement(old, spi, sender, receiver):
             aes, mac = old.aes_alg.ALG_ID, old.hmac_alg.ALG_ID
-            keys = self._esp_keys(material, 0, mac, aes, sender, receiver)
+            keys = Utils.get_keys_esp(material, 0, mac, aes, sender, receiver)
             record = SA.SecurityAssociationRecord(aes, mac, *keys, old.src, old.dst)
             record.set_spi(spi)
             return record
@@ -1971,7 +1965,7 @@ class HIPLib():
                 # I2 PACKET
                 # Responder
                 # OUT DIRECTION (IHIT - sender, RHIT - OWN)
-                (cipher_key, hmac_key) = self._esp_keys(
+                (cipher_key, hmac_key) = Utils.get_keys_esp(
                         keymat,
                         keymat_index, 
                         hmac.ALG_ID, 
@@ -1995,7 +1989,7 @@ class HIPLib():
                 logging.debug("I2 Initiators SPI: %s %s %s", hex(initiators_spi), src_str, dst_str);
                 
                 # IN DIRECTION (IHIT - sender, RHIT - OWN)
-                (cipher_key, hmac_key) = self._esp_keys(
+                (cipher_key, hmac_key) = Utils.get_keys_esp(
                     keymat,
                     keymat_index, 
                     hmac.ALG_ID, 
@@ -2198,7 +2192,7 @@ class HIPLib():
                 logging.debug("DERIVING KEYS")
                 logging.debug(keymat)
 
-                (cipher_key, hmac_key) = self._esp_keys(
+                (cipher_key, hmac_key) = Utils.get_keys_esp(
                     keymat,
                     keymat_index, 
                     hmac.ALG_ID, 
@@ -2222,7 +2216,7 @@ class HIPLib():
                     Utils.ipv6_bytes_to_hex_formatted(ihit), sa_record);
                 
                 # IN DIRECTION (IHIT - sender, RHIT - OWN)
-                (cipher_key, hmac_key) = self._esp_keys(
+                (cipher_key, hmac_key) = Utils.get_keys_esp(
                     keymat, 
                     keymat_index, 
                     hmac.ALG_ID, 
