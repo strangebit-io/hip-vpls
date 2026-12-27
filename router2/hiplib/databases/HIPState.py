@@ -108,6 +108,7 @@ class StateVariables():
 		self.timer = time.time()
 		self.update_timeout = time.time() + DEFAULT_TIMEOUT_SECONDS
 		self.r1_counter = 0
+		self.reset_exchange()
 		self.i1_timeout = time.time() + DEFAULT_TIMEOUT_SECONDS
 		self.i1_retries = 0
 		self.i1_groups = ()
@@ -123,6 +124,15 @@ class StateVariables():
 		self.closing_timeout = time.time() + DEFAULT_TIMEOUT_SECONDS
 		self.closed_timeout = time.time() + DEFAULT_TIMEOUT_SECONDS
 		self.failed_timeout = time.time() + DEFAULT_TIMEOUT_SECONDS
+
+	def reset_exchange(self):
+		"""Discard pending challenges, retransmissions and close state."""
+		self.r1_challenges = {}
+		self.last_i2 = None
+		self.last_r2 = None
+		self.close_echo = None
+		self.close_packet = None
+		self.close_retry_at = 0
 
 	def reset_rekey(self, *, reset_update_id=False):
 		if reset_update_id:

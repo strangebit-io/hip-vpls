@@ -88,6 +88,23 @@ from hiplib.utils.misc import Utils
 
 REKEY_RETRY_SECONDS = 2
 REKEY_MAX_RETRIES = 3
+MAX_PENDING_R1 = 8
+
+
+@dataclass(frozen=True)
+class _R1Challenge:
+    dh: object
+    random_i: bytes
+    difficulty: int
+    opaque: bytes
+    expires: float
+
+    def matches(self, solution, rhash):
+        return (time.monotonic() < self.expires
+                and solution.get_length() == 4 + 2 * rhash.LENGTH
+                and solution.get_random(rhash.LENGTH) == self.random_i
+                and solution.get_k_value() == self.difficulty
+                and solution.get_opaque() == self.opaque)
 
 
 @dataclass
@@ -179,7 +196,7 @@ class HIPLib():
         self.spi_storage       = HIPState.Storage()
         self.hi_param_storage  = HIPState.Storage()
 
-        if self.config["general"]["rekey_after_packets"] > ((1<<32)-1):
+        if not self._threads and self.config["general"]["rekey_after_packets"] > ((1<<32)-1):
             self.config["general"]["rekey_after_packets"] = (1<<32)-1
 
     def get_own_hit(self):
@@ -658,15 +675,12 @@ class HIPLib():
                     )
                     self.state_variables.save(key1, key2, sv)
 
-                sv.state = hip_state.get_state()
-                sv.is_responder = True
-                sv.ihit = ihit
-                sv.rhit = rhit
-
-                # Check the state of the HIP protocol
-                # R1 packet should be constructed only 
-                # if the state is not associated
-                # Need to check with the RFC
+                # An I1 can arrive while the original association is still in use.
+                if not self._threads:
+                    sv.state = hip_state.get_state()
+                    sv.is_responder = True
+                    sv.ihit = ihit
+                    sv.rhit = rhit
 
                 # Construct R1 packet
                 hip_r1_packet = HIP.R1Packet()
@@ -717,11 +731,12 @@ class HIPLib():
                 private_key = dh.generate_private_key()
                 public_key = dh.generate_public_key()
 
-                if not self.dh_storage.get(r1counter_param.get_counter(), None):
-                    self.dh_storage[r1counter_param.get_counter()] = HIPState.Storage()
-                 
-                self.dh_storage[r1counter_param.get_counter()].save(Utils.ipv6_bytes_to_hex_formatted(ihit), 
-                    Utils.ipv6_bytes_to_hex_formatted(rhit), dh)
+                if not self._threads:
+                    if not self.dh_storage.get(r1counter_param.get_counter(), None):
+                        self.dh_storage[r1counter_param.get_counter()] = HIPState.Storage()
+
+                    self.dh_storage[r1counter_param.get_counter()].save(Utils.ipv6_bytes_to_hex_formatted(ihit),
+                        Utils.ipv6_bytes_to_hex_formatted(rhit), dh)
                 
 
                 dh_param = HIP.DHParameter()
@@ -849,6 +864,14 @@ class HIPLib():
                 ipv4_packet.set_payload(hip_r1_packet.get_buffer())
                 # Send the packet
                 dst_str = Utils.ipv4_bytes_to_string(dst)
+                if self._threads:
+                    # Bound outstanding generations while allowing retransmitted I1s.
+                    with sv.update_lock:
+                        if len(sv.r1_challenges) >= MAX_PENDING_R1:
+                            del sv.r1_challenges[next(iter(sv.r1_challenges))]
+                        sv.r1_challenges[sv.r1_counter] = _R1Challenge(
+                            dh, bytes(irandom), puzzle_param.get_k_value(), bytes(puzzle_param.get_opaque()),
+                            time.monotonic() + 2 ** (puzzle_param.get_lifetime() - 32))
                 response.append((bytearray(ipv4_packet.get_buffer()), (dst_str.strip(), 0)))
                 # Stay in current state
             elif hip_packet.get_packet_type() == HIP.HIP_R1_PACKET:
@@ -1469,6 +1492,14 @@ class HIPLib():
 
                 sv = self.state_variables.get(key1, key2)
 
+                if self._threads:
+                    if sv is None or hip_state.is_failed():
+                        return []
+                    # An exact I2 retry after a lost R2 must not reset ESP replay state.
+                    if (hip_state.is_r2_sent() and sv.last_i2 == hip_packet.get_buffer()
+                            and sv.src == dst and sv.dst == src):
+                        return [sv.last_r2]
+
                 if sv is None:
                     sv = HIPState.StateVariables(
                         hip_state.get_state(),
@@ -1479,10 +1510,11 @@ class HIPLib():
                     )
                     self.state_variables.save(key1, key2, sv)
 
-                sv.state = hip_state.get_state()
-                sv.is_responder = True
-                sv.ihit = ihit
-                sv.rhit = rhit
+                if not self._threads:
+                    sv.state = hip_state.get_state()
+                    sv.is_responder = True
+                    sv.ihit = ihit
+                    sv.rhit = rhit
 
                 solution_param      = None
                 r1_counter_param    = None
@@ -1568,9 +1600,10 @@ class HIPLib():
                         else:
                             raise Exception("Invalid signature algorithm")
 
-                        self.pubkey_storage.save(Utils.ipv6_bytes_to_hex_formatted(ihit), 
-                            Utils.ipv6_bytes_to_hex_formatted(rhit), 
-                            responders_public_key)
+                        if not self._threads:
+                            self.pubkey_storage.save(Utils.ipv6_bytes_to_hex_formatted(ihit),
+                                Utils.ipv6_bytes_to_hex_formatted(rhit),
+                                responders_public_key)
                     if isinstance(parameter, HIP.TransportListParameter):
                         logging.debug("Transport parameter")
                         transport_param = parameter
@@ -1628,23 +1661,27 @@ class HIPLib():
                         return []
 
                 r_hash = HIT.get_responders_hash_algorithm(rhit)
-                jrandom = solution_param.get_solution(r_hash.LENGTH)
-                irandom = solution_param.get_random(r_hash.LENGTH)
-                if not PuzzleSolver.verify_puzzle(
-                    irandom, jrandom, sv.rhit, sv.ihit,
-                    solution_param.get_k_value(), r_hash):
-                    logging.debug("Puzzle was not solved....")
-                    return []
-                logging.debug("Puzzle was solved")
-
                 if not r1_counter_param:
                     return []
-                pending = self.dh_storage.get(r1_counter_param.get_counter())
-                if pending is None:
-                    return []
-                dh = pending.get(Utils.ipv6_bytes_to_hex_formatted(ihit),
-                                 Utils.ipv6_bytes_to_hex_formatted(rhit))
+                counter = r1_counter_param.get_counter()
+                if self._threads:
+                    challenge = sv.r1_challenges.get(counter)
+                    if challenge is None or not challenge.matches(solution_param, r_hash):
+                        return []
+                    dh = challenge.dh
+                else:
+                    pending = self.dh_storage.get(counter)
+                    if pending is None:
+                        return []
+                    dh = pending.get(Utils.ipv6_bytes_to_hex_formatted(ihit),
+                                     Utils.ipv6_bytes_to_hex_formatted(rhit))
                 if dh is None or dh_param.get_group_id() != dh.ALG_ID:
+                    return []
+
+                jrandom = solution_param.get_solution(r_hash.LENGTH)
+                irandom = solution_param.get_random(r_hash.LENGTH)
+                if not PuzzleSolver.verify_puzzle(irandom, jrandom, rhit, ihit,
+                                                  solution_param.get_k_value(), r_hash):
                     return []
 
                 public_key_r = dh.decode_public_key(dh_param.get_public_value())
@@ -1656,12 +1693,8 @@ class HIPLib():
 
                 key_info = HIPState.KeyInfo(info, salt, dh.ALG_ID)
 
-                if Utils.is_hit_smaller(rhit, ihit):
-                    self.key_info_storage.save(Utils.ipv6_bytes_to_hex_formatted(rhit), 
-                        Utils.ipv6_bytes_to_hex_formatted(ihit), key_info)
-                else:
-                    self.key_info_storage.save(Utils.ipv6_bytes_to_hex_formatted(ihit), 
-                        Utils.ipv6_bytes_to_hex_formatted(rhit), key_info)
+                if not self._threads:
+                    self.key_info_storage.save(key1, key2, key_info)
 
                 offered_ciphers = cipher_param.get_ciphers()
                 supported_ciphers = self.config["security"]["supported_ciphers"]
@@ -1689,19 +1722,10 @@ class HIPLib():
                 keymat_length_in_octets = Utils.compute_keymat_length(hmac_alg, selected_cipher)
                 keymat = Utils.kdf(hmac_alg, salt, Math.int_to_bytes(shared_secret), info, keymat_length_in_octets)
 
-                self.keymat_storage.save(Utils.ipv6_bytes_to_hex_formatted(ihit), 
-                    Utils.ipv6_bytes_to_hex_formatted(rhit), keymat)
-                
-                logging.debug("Saving keying material in I2 %s %s" % (dst_str, src_str))
-
-                if Utils.is_hit_smaller(rhit, ihit):
-                    self.cipher_storage.save(Utils.ipv6_bytes_to_hex_formatted(rhit), 
-                        Utils.ipv6_bytes_to_hex_formatted(ihit), selected_cipher)
-                else:
-                    self.cipher_storage.save(Utils.ipv6_bytes_to_hex_formatted(ihit), 
-                        Utils.ipv6_bytes_to_hex_formatted(rhit), selected_cipher)
-                #cipher_storage.save(Utils.ipv6_bytes_to_hex_formatted(ihit), 
-                #	Utils.ipv6_bytes_to_hex_formatted(rhit), selected_cipher);
+                if not self._threads:
+                    self.keymat_storage.save(Utils.ipv6_bytes_to_hex_formatted(ihit),
+                                             Utils.ipv6_bytes_to_hex_formatted(rhit), keymat)
+                    self.cipher_storage.save(key1, key2, selected_cipher)
 
                 if encrypted_param:
                     # I2 packet incomming, IHIT - sender (Initiator), RHIT - own HIT (responder)
@@ -1860,12 +1884,17 @@ class HIPLib():
 
                 keymat_index = Utils.compute_hip_keymat_length(hmac_alg, selected_cipher)
 
-                responders_spi = self.spi_storage.get(Utils.ipv6_bytes_to_hex_formatted(rhit), 
-                    Utils.ipv6_bytes_to_hex_formatted(ihit))
-                if not responders_spi:
-                    responders_spi = Math.bytes_to_int(Utils.generate_random(HIP.HIP_ESP_INFO_NEW_SPI_LENGTH))
-                    self.spi_storage.save(Utils.ipv6_bytes_to_hex_formatted(rhit), 
-                        Utils.ipv6_bytes_to_hex_formatted(ihit), responders_spi)
+                initiator = Utils.ipv6_bytes_to_hex_formatted(ihit)
+                responder = Utils.ipv6_bytes_to_hex_formatted(rhit)
+                if self._threads:
+                    responders_spi = randbits(32)
+                    while responders_spi < 256 or responders_spi == self.spi_storage.get(responder, initiator):
+                        responders_spi = randbits(32)
+                else:
+                    responders_spi = self.spi_storage.get(responder, initiator)
+                    if not responders_spi:
+                        responders_spi = Math.bytes_to_int(Utils.generate_random(HIP.HIP_ESP_INFO_NEW_SPI_LENGTH))
+                        self.spi_storage.save(responder, initiator, responders_spi)
                 if initiators_keymat_index != keymat_index:
                     raise Exception("Keymat index should match....")
 
@@ -1957,7 +1986,8 @@ class HIPLib():
                     or hip_state.is_r2_sent()
                     or hip_state.is_closing()
                     or hip_state.is_closed()):
-                    hip_state.r2_sent()
+                    if not self._threads:
+                        hip_state.r2_sent()
                     logging.debug("Sending R2 packet to %s %f" % (dst_str, time.time() - st))
                     response.append((bytearray(ipv4_packet.get_buffer()), (dst_str.strip(), 0)))
 
@@ -1988,8 +2018,9 @@ class HIPLib():
                 
                 sa_record = SA.SecurityAssociationRecord(cipher.ALG_ID, hmac.ALG_ID, cipher_key, hmac_key, src, dst)
                 sa_record.set_spi(initiators_spi)
-                self.ip_sec_sa.add_record(Utils.ipv6_bytes_to_hex_formatted(rhit), 
-                    Utils.ipv6_bytes_to_hex_formatted(ihit), sa_record)
+                outbound = sa_record
+                if not self._threads:
+                    self.ip_sec_sa.add_record(responder, initiator, outbound)
                 
                 logging.debug("I2 Initiators SPI: %s %s %s", hex(initiators_spi), src_str, dst_str)
                 
@@ -2012,6 +2043,33 @@ class HIPLib():
 
                 sa_record = SA.SecurityAssociationRecord(cipher.ALG_ID, hmac.ALG_ID, cipher_key, hmac_key, rhit, ihit)
                 sa_record.set_spi(responders_spi)
+                if self._threads:
+                    # Publish both SAs and the new roles only after all I2 checks and R2 construction.
+                    with sv.update_lock, self._sa_lock:
+                        if (self.state_variables.get(key1, key2) is not sv
+                                or sv.r1_challenges.get(counter) is not challenge):
+                            return []
+                        if not sv.is_responder:
+                            self.keymat_storage.save(responder, initiator, None)
+                        self.pubkey_storage.save(initiator, responder, responders_public_key)
+                        self.key_info_storage.save(key1, key2, key_info)
+                        self.keymat_storage.save(initiator, responder, keymat)
+                        self.cipher_storage.save(key1, key2, selected_cipher)
+                        self.spi_storage.save(responder, initiator, responders_spi)
+                        self.ip_sec_sa.add_record(responder, initiator, outbound)
+                        self.ip_sec_sa.add_record(dst_str, src_str, sa_record)
+                        sv.is_responder = True
+                        sv.ihit, sv.rhit = ihit, rhit
+                        sv.src, sv.dst = src, dst
+                        sv.reset_exchange()
+                        sv.last_i2 = bytes(hip_packet.get_buffer())
+                        sv.last_r2 = (bytes(response[0][0]), response[0][1])
+                        sv.reset_rekey(reset_update_id=True)
+                        sv.ec_complete_timeout = time.time() + self.config["general"]["EC"]
+                        hip_state.r2_sent()
+                        sv.state = hip_state.get_state()
+                    return response
+
                 self.ip_sec_sa.add_record(dst_str, src_str, sa_record)
                 
                 # Kernel data-plane: push the freshly negotiated keys into XFRM.
@@ -2251,6 +2309,8 @@ class HIPLib():
                 else:
                     sv = self.state_variables.get(Utils.ipv6_bytes_to_hex_formatted(ihit),
                         Utils.ipv6_bytes_to_hex_formatted(rhit))
+                if self._threads:
+                    sv.reset_exchange()
                 sv.reset_rekey(reset_update_id=self._threads)
                 sv.data_timeout = time.time() + self.config["general"]["UAL"]
                 #sv.state = HIPState.HIP_STATE_ESTABLISHED;
@@ -2590,7 +2650,10 @@ class HIPLib():
                     sv.closed_timeout = time.time() + self.config["general"]["UAL"] + 2*self.config["general"]["MSL"]
             elif hip_packet.get_packet_type() == HIP.HIP_CLOSE_ACK_PACKET:
                 logging.info("CLOSE ACK packet")
-                if hip_state.is_r2_sent() or hip_state.is_established() or hip_state.is_i1_sent() or hip_state.is_i2_sent() or hip_state.is_unassociated() or hip_state.is_closing():
+                if self._threads:
+                    if not (hip_state.is_closing() or hip_state.is_closed()):
+                        return []
+                elif hip_state.is_r2_sent() or hip_state.is_established() or hip_state.is_i1_sent() or hip_state.is_i2_sent() or hip_state.is_unassociated() or hip_state.is_closing():
                     logging.debug("Dropping packet")
                     return []
                 
@@ -2645,6 +2708,10 @@ class HIPLib():
                     if isinstance(parameter, HIP.SignatureParameter):
                         logging.debug("Signature parameter")
                         signature_param = parameter
+
+                if self._threads and (echo_param is None or sv.close_echo is None
+                                      or echo_param.get_opaque_data() != sv.close_echo):
+                    return []
 
                 if not mac_param:
                     logging.debug("Missing MAC parameter")
@@ -2724,6 +2791,12 @@ class HIPLib():
             logging.critical(e, exc_info=True)
             traceback.print_exc()
         return []
+
+    def _esp_icv(self, hmac_alg, data, seq):
+        if self._threads:
+            # The high word is authenticated but never transmitted (RFC 4303, 3.3.2.1).
+            data = data + (seq >> 32).to_bytes(4, "big")
+        return hmac_alg.digest(data)[:self._esp_icv_length(hmac_alg)]
 
     def _esp_icv_length(self, hmac_alg):
         # Threaded ESP suites 7, 8 and 9 use HMAC-SHA-256-128 (RFC 4868, section 2.3).
@@ -2805,11 +2878,18 @@ class HIPLib():
             """
 
             _t = perf_counter()
-            _computed_icv = hmac_alg.digest(data[:-icv_len])[:icv_len]
-            perfstats.record("rx_hmac", perf_counter() - _t)
-            if not compare_digest(icv, _computed_icv):
+            if self._threads:
+                with self._sa_lock:
+                    seq = sa_record.receive_sequence(ip_sec_packet.get_sequence())
+                    if seq is None:
+                        return (None, None, None)
+                    if not compare_digest(icv, self._esp_icv(hmac_alg, data[:-icv_len], seq)):
+                        return (None, None, None)
+                    sa_record.mark_received(seq)
+            elif not compare_digest(icv, hmac_alg.digest(data[:-icv_len])[:icv_len]):
                 logging.critical("Invalid ICV in IPSec packet")
-                return  (None, None, None)
+                return (None, None, None)
+            perfstats.record("rx_hmac", perf_counter() - _t)
 
             sv.data_timeout = time.time() + self.ual
             if sv.previous_rx:
@@ -2986,8 +3066,8 @@ class HIPLib():
                     except KeyError:
                         sa_record = self.ip_sec_sa.get_record(rhit_str, ihit_str)
                     seq = sa_record.get_sequence()
-                    if seq > 0xffffffff:
-                        return []  # Never wrap an ESP sequence under the same key.
+                    if seq > (SA.ESP_MAX_SEQ if self._threads else 0xffffffff):
+                        return []  # Never reuse a sequence under the same key.
                     sa_record.increment_sequence()
                 spi        = sa_record.get_spi()
                 hmac_alg   = sa_record.get_hmac_alg()
@@ -3025,7 +3105,7 @@ class HIPLib():
 
                 ip_sec_packet = IPSec.IPSecPacket()
                 ip_sec_packet.set_spi(spi)
-                ip_sec_packet.set_sequence(seq)
+                ip_sec_packet.set_sequence(seq & 0xffffffff)
                 if isinstance(cipher, NullCipher):
                     ip_sec_packet.add_payload(encrypted_data)
                 else:
@@ -3035,13 +3115,13 @@ class HIPLib():
                 #logging.debug(list(ip_sec_packet.get_byte_buffer()));
 
                 _t = perf_counter()
-                icv = hmac_alg.digest(bytearray(ip_sec_packet.get_byte_buffer()))
+                icv = self._esp_icv(hmac_alg, ip_sec_packet.get_byte_buffer(), seq)
                 perfstats.record("tx_hmac", perf_counter() - _t)
                 #logging.debug("---------------------ICV--------------------")
                 #logging.debug(bytearray(icv))
                 #logging.debug("--------------------------------------------")
 
-                ip_sec_packet.add_payload(icv[:self._esp_icv_length(hmac_alg)])
+                ip_sec_packet.add_payload(icv)
 
                 # Send ESP packet to destination.
                 # The IPv4/ESP header is constant for this association (fixed
@@ -3075,11 +3155,23 @@ class HIPLib():
             traceback.print_exc()
         return []
 
+    def _start_close(self, sv, hip_state, packet, echo):
+        # Keep the original authenticated request for retries and simultaneous close.
+        now = time.monotonic()
+        general = self.config["general"]
+        sv.close_echo = bytes(echo.get_opaque_data())
+        sv.close_packet = (bytes(packet[0]), packet[1])
+        sv.close_retry_at = now + general["close_timeout_s"]
+        sv.closing_timeout = now + general["UAL"] + general["MSL"]
+        hip_state.closing()
+
     def exit_handler(self):
         response = []
         for key in self.state_variables.keys():
             logging.debug("Sending close packet....")
             sv = self.state_variables.get_by_key(key)
+            if self._threads and sv is None:
+                continue
             if Utils.is_hit_smaller(sv.rhit, sv.ihit):
                 hip_state = self.hip_state_machine.get(Utils.ipv6_bytes_to_hex_formatted(sv.rhit), 
                     Utils.ipv6_bytes_to_hex_formatted(sv.ihit))
@@ -3087,6 +3179,10 @@ class HIPLib():
                 hip_state = self.hip_state_machine.get(Utils.ipv6_bytes_to_hex_formatted(sv.ihit), 
                     Utils.ipv6_bytes_to_hex_formatted(sv.rhit))
 
+            if self._threads and not (hip_state.is_established() or hip_state.is_r2_sent()):
+                if hip_state.is_closing() and sv.close_packet:
+                    response.append(sv.close_packet)
+                continue
             if hip_state.is_unassociated():
                 return []
 
@@ -3193,6 +3289,8 @@ class HIPLib():
                     
             logging.debug("Sending CLOSE PACKET packet %s" % (dst_str))
             response.append((bytearray(ipv4_packet.get_buffer()), (dst_str, 0)))
+            if self._threads:
+                self._start_close(sv, hip_state, response[-1], echo_param)
             #hip_socket.sendto(
             #    bytearray(ipv4_packet.get_buffer()), 
             #    (dst_str, 0));
@@ -3205,6 +3303,12 @@ class HIPLib():
             if not sv:
                 continue
 
+            if self._threads and sv.r1_challenges:
+                with sv.update_lock:
+                    now = time.monotonic()
+                    sv.r1_challenges = {number: entry for number, entry in sv.r1_challenges.items()
+                                        if entry.expires > now}
+
             if Utils.is_hit_smaller(sv.rhit, sv.ihit):
                 hip_state = self.hip_state_machine.get(Utils.ipv6_bytes_to_hex_formatted(sv.rhit), 
                     Utils.ipv6_bytes_to_hex_formatted(sv.ihit))
@@ -3213,6 +3317,8 @@ class HIPLib():
                     Utils.ipv6_bytes_to_hex_formatted(sv.rhit))
             if hip_state.is_established():
                 with sv.update_lock:
+                    if self._threads and not hip_state.is_established():
+                        continue
                     pending = sv.rekey
                     now = time.monotonic()
                     previous = sv.previous_rx
@@ -3230,7 +3336,7 @@ class HIPLib():
                             tx, rx = self._esp_records(sv)
                             limit = self.config["general"]["rekey_after_packets"]
                             # The next sequence starts at one, so N frames have used 1..N.
-                            if tx.get_sequence() > (limit if limit > 0 else 0xffffffff):
+                            if tx.get_sequence() > (min(limit, SA.ESP_MAX_SEQ) if limit > 0 else SA.ESP_MAX_SEQ):
                                 sv.rekey = self._new_rekey(sv, rx)
                                 response.append(sv.rekey.packet)
                                 continue
@@ -3324,8 +3430,11 @@ class HIPLib():
                     src_str = Utils.ipv4_bytes_to_string(sv.src)
                     logging.debug("Sending CLOSE PACKET packet %s" % (dst_str))
                     response.append((bytearray(ipv4_packet.get_buffer()), (dst_str, 0)))
-                    hip_state.closing()
-                    sv.closing_timeout = time.time() + self.config["general"]["UAL"] + self.config["general"]["MSL"]
+                    if self._threads:
+                        self._start_close(sv, hip_state, response[-1], echo_param)
+                    else:
+                        hip_state.closing()
+                        sv.closing_timeout = time.time() + self.config["general"]["UAL"] + self.config["general"]["MSL"]
             elif hip_state.is_i1_sent():
                 if time.time() >= sv.i1_timeout:
                     sv.i1_timeout = time.time() + self.config["general"]["i1_timeout_s"]
@@ -3416,6 +3525,14 @@ class HIPLib():
                 if sv.ec_complete_timeout <= time.time():
                     logging.debug("EC timeout. Moving to established state...")
                     hip_state.established()
+            elif self._threads and hip_state.is_closing():
+                now = time.monotonic()
+                if now >= sv.closing_timeout:
+                    hip_state.unassociated()
+                    self._clear_state(sv)
+                elif now >= sv.close_retry_at:
+                    response.append(sv.close_packet)
+                    sv.close_retry_at = now + self.config["general"]["close_timeout_s"]
             elif hip_state.is_closing():
                 if sv.closing_timeout <= time.time():
                     keymat = self.keymat_storage.get(Utils.ipv6_bytes_to_hex_formatted(sv.ihit), 
@@ -3525,6 +3642,7 @@ class HIPLib():
             if self._threads:
                 peer = sv.ihit if sv.is_responder else sv.rhit
                 with sv.update_lock, self._sa_lock:
+                    sv.reset_exchange()
                     sv.reset_rekey()
                     self.ip_sec_sa.delete_record(Utils.ipv6_bytes_to_hex_formatted(self.own_hit),
                                                  Utils.ipv6_bytes_to_hex_formatted(peer))

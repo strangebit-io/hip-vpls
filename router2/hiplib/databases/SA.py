@@ -29,9 +29,14 @@ from hiplib.crypto import factory
 import hiplib.utils
 from hiplib.utils import misc
 
+ESP_MAX_SEQ = (1 << 64) - 1
+REPLAY_WINDOW = 64
+
 class SecurityAssociationRecord():
 	def __init__(self, aes_alg, hmac_alg, aes_key, hmac_key, src, dst):
 		self.sequnce  = 1
+		self.rx_highest = 0
+		self.rx_bitmap = 0
 		self.spi      = None
 		self.aes_key  = aes_key
 		self.hmac_key = hmac_key
@@ -45,6 +50,25 @@ class SecurityAssociationRecord():
 		# change between packets and can be cached on first use.
 		self.tx_ipv4_template = None
 		self.tx_dest          = None
+
+	def receive_sequence(self, low):
+		"""Infer the unique ESN in the 32-bit span starting at the window base (RFC 4303 A2)."""
+		base = self.rx_highest - REPLAY_WINDOW + 1
+		seq = base + ((low - base) & 0xffffffff)
+		if not 0 < seq <= ESP_MAX_SEQ:
+			return None
+		if seq <= self.rx_highest and self.rx_bitmap & (1 << (self.rx_highest - seq)):
+			return None
+		return seq
+
+	def mark_received(self, seq):
+		"""Commit only after the ICV matches, under the same lock as receive_sequence."""
+		if seq > self.rx_highest:
+			advance = seq - self.rx_highest
+			self.rx_bitmap = 0 if advance >= REPLAY_WINDOW else self.rx_bitmap << advance
+			self.rx_bitmap &= (1 << REPLAY_WINDOW) - 1
+			self.rx_highest = seq
+		self.rx_bitmap |= 1 << (self.rx_highest - seq)
 
 	def get_spi(self):
 		return self.spi

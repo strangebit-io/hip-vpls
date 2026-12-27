@@ -1,4 +1,6 @@
 """Offline HIP/ESP checks. Run python3 -B ci/test_threads_rekey.py."""
+from dataclasses import replace
+import hmac
 import logging
 import os
 from pathlib import Path
@@ -142,6 +144,7 @@ class ThreadsRekey(unittest.TestCase):
         self.assertEqual(receive(a, retry)[0][0], ack)
         self.assertEqual(receive(b, ack), [])
         self.assertEqual(b.process_ip_sec_packet(in_flight)[0], bytearray(range(60)))
+        self.assertIsNone(b.process_ip_sec_packet(in_flight)[0])
         for old, new, peer in zip(before, records(a), reversed(records(b))):
             for attr in ("spi", "aes_key", "hmac_key"):
                 self.assertTrue(getattr(old, attr) != getattr(new, attr))
@@ -159,7 +162,8 @@ class ThreadsRekey(unittest.TestCase):
         a, b = sorted((self.a, self.b), key=lambda node: node.own_hit)
         for _ in range(2):
             for src, dst in ((a, b), (b, a)):
-                records(src)[0].sequnce = 0xffffffff
+                records(src)[0].sequnce = (1 << 64) - 1
+                records(dst)[1].rx_highest = (1 << 64) - 2
                 self.check_data(src, dst)
                 self.assertEqual(transmit(src, dst), [])
             first = a.maintenance()[0][0]
@@ -170,6 +174,91 @@ class ThreadsRekey(unittest.TestCase):
             self.assertEqual(receive(b, ack), [])
             self.check_data(a, b)
             self.check_data(b, a)
+
+    def test_esn_icv_and_wrap(self):
+        tx, rx = records(self.a)[0], records(self.b)[1]
+        tx.sequnce = 0xffffffff
+        rx.rx_highest = 0xfffffffe
+        before, after = send(self.a, self.b), send(self.a, self.b)
+        for high, packet in enumerate((before, after)):
+            esp = bytes(packet[(packet[0] & 15) * 4:])
+            self.assertEqual(int.from_bytes(esp[4:8], "big"), 0 if high else 0xffffffff)
+            signed = esp[:-16] + high.to_bytes(4, "big")
+            self.assertEqual(esp[-16:], hmac.digest(tx.hmac_key, signed, "sha256")[:16])
+        for packet in (after, before):
+            self.assertEqual(self.b.process_ip_sec_packet(packet)[0], bytearray(range(60)))
+            self.assertIsNone(self.b.process_ip_sec_packet(packet)[0])
+        self.assertEqual(rx.rx_highest, 1 << 32)
+
+    def test_receive_window_only_advances_after_authentication(self):
+        a, b = self.a, self.b
+        old, edge = send(a, b), send(a, b)
+        records(a)[0].sequnce = 66
+        newest = send(a, b)
+        damaged = bytearray(newest)
+        damaged[-1] ^= 1
+        self.assertIsNone(b.process_ip_sec_packet(damaged)[0])
+        self.assertEqual(records(b)[1].rx_highest, 1)
+        self.assertIsNotNone(b.process_ip_sec_packet(newest)[0])
+        self.assertIsNone(b.process_ip_sec_packet(old)[0])
+        self.assertIsNotNone(b.process_ip_sec_packet(edge)[0])
+        self.assertIsNone(b.process_ip_sec_packet(edge)[0])
+
+    def test_replacement_waits_for_verified_i2(self):
+        a, b = self.a, self.b
+        original = records(a)
+        restarting = router(2)
+        r1 = receive(a, send(restarting, a))[0][0]
+        self.assertFalse(state(a).is_responder)
+        i2 = receive(restarting, r1)[0][0]
+        with patch.object(RSASHA256Signature, "verify", return_value=False):
+            with self.assertLogs(level="CRITICAL"):
+                self.assertEqual(receive(a, i2), [])
+        self.assertEqual(records(a), original)
+        self.assertFalse(state(a).is_responder)
+        state(a).update_timeout = 0
+        pong = receive(b, a.maintenance()[0][0])[0][0]
+        self.assertEqual(receive(a, pong), [])
+        self.check_data(a, b)
+        r2 = receive(a, i2)[0][0]
+        self.assertTrue(state(a).is_responder)
+        self.assertEqual(receive(restarting, r2), [])
+        self.check_data(restarting, a)
+        self.check_data(a, restarting)
+
+    def test_close_ack_and_retry(self):
+        a, b = self.a, self.b
+        sv = state(a)
+        sv.data_timeout = 0
+        request = a.maintenance()
+        reply = receive(b, request[0][0])[0][0]
+        self.assertEqual(a.maintenance(), [])
+        self.assertIs(state(a), sv)
+        with patch.object(sv, "close_echo", b"different"):
+            self.assertEqual(receive(a, reply), [])
+            self.assertIs(state(a), sv)
+        with patch("time.monotonic", return_value=sv.close_retry_at):
+            self.assertEqual(a.maintenance(), request)
+        self.assertEqual(receive(a, reply), [])
+        self.assertEqual(a.ip_sec_sa.db, {})
+        self.assertEqual(a.exit_handler(), [])
+
+    def test_close_expiry(self):
+        a, b = self.a, self.b
+        state(a).data_timeout = 0
+        a.maintenance()
+        with patch("time.monotonic", return_value=state(a).closing_timeout):
+            self.assertEqual(a.maintenance(), [])
+        self.assertEqual(a.ip_sec_sa.db, {})
+
+    def test_simultaneous_close(self):
+        a, b = self.a, self.b
+        state(a).data_timeout = state(b).data_timeout = 0
+        left, right = a.maintenance()[0][0], b.maintenance()[0][0]
+        ack_left, ack_right = receive(b, left)[0][0], receive(a, right)[0][0]
+        for node, ack in ((a, ack_left), (b, ack_right)):
+            self.assertEqual(receive(node, ack), [])
+            self.assertEqual(node.ip_sec_sa.db, {})
 
     def test_keepalive_and_timeout(self):
         a, b = self.a, self.b
@@ -189,6 +278,41 @@ class ThreadsRekey(unittest.TestCase):
             self.assertNotEqual(a.maintenance(), request)
         self.assertIsNone(state(a).rekey)
         self.assertEqual(records(a), before)
+
+
+class ThreadsHandshake(unittest.TestCase):
+    def test_multiple_r1_generations(self):
+        a, b = router(1), router(2)
+        i1 = send(a, b)
+        first = receive(b, i1)[0][0]
+        receive(b, i1)
+        self.assertEqual(len(state(b).r1_challenges), 2)
+        i2 = receive(a, first)[0][0]
+        r2 = receive(b, i2)[0][0]
+        self.assertEqual(state(b).r1_challenges, {})
+        self.assertEqual(receive(a, r2), [])
+
+    def test_puzzle_binding_and_i2_retry(self):
+        a, b = router(1), router(2)
+        r1 = receive(b, send(a, b))[0][0]
+        i2 = receive(a, r1)[0][0]
+        sv = state(b)
+        challenge = sv.r1_challenges[sv.r1_counter]
+        for change in (dict(random_i=b""), dict(difficulty=0), dict(opaque=b""), dict(expires=0)):
+            with self.subTest(field=next(iter(change))):
+                sv.r1_challenges[sv.r1_counter] = replace(challenge, **change)
+                self.assertEqual(receive(b, i2), [])
+                self.assertEqual(b.ip_sec_sa.db, {})
+        sv.r1_challenges[sv.r1_counter] = challenge
+        reply = receive(b, i2)
+        installed = records(b)
+        self.assertEqual(receive(b, i2), reply)
+        self.assertEqual(records(b), installed)
+        self.assertEqual(receive(a, reply[0][0]), [])
+        frame = send(a, b)
+        self.assertIsNotNone(b.process_ip_sec_packet(frame)[0])
+        self.assertEqual(receive(b, i2), [])
+        self.assertIsNone(b.process_ip_sec_packet(frame)[0])
 
 
 class UpdateAck(unittest.TestCase):
