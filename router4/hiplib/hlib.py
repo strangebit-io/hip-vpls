@@ -2446,6 +2446,8 @@ class HIPLib():
                     elif seq_param:
                         response = [self._make_update(sv, ack=seq)]
                     if response and hip_state.is_r2_sent():
+                        if self._threads:
+                            sv.data_timeout = time.time() + self.ual
                         hip_state.established()
             elif hip_packet.get_packet_type() == HIP.HIP_CLOSE_PACKET:
                 logging.info("CLOSE packet")
@@ -3524,6 +3526,8 @@ class HIPLib():
             elif hip_state.is_r2_sent():
                 if sv.ec_complete_timeout <= time.time():
                     logging.debug("EC timeout. Moving to established state...")
+                    if self._threads:
+                        sv.data_timeout = time.time() + self.ual
                     hip_state.established()
             elif self._threads and hip_state.is_closing():
                 now = time.monotonic()
