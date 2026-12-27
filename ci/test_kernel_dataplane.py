@@ -90,7 +90,8 @@ def dump_diagnostics(net):
 
 def main():
     if os.geteuid() != 0:
-        log("must be run as root"); return 1
+        log("must be run as root")
+        return 1
 
     setLogLevel("warning")
     os.system("mn -c >/dev/null 2>&1")

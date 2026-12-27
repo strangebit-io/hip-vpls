@@ -1,6 +1,6 @@
 import sys
 import os
-sys.path.append(os.getcwd() + "/../");
+sys.path.append(os.getcwd() + "/../")
 
 import crypto
 from crypto import digest
@@ -16,8 +16,8 @@ for difficulty in range(1, 30):
 		ihit=urandom(16)
 		rhit=urandom(16)
 		rhash=digest.SHA256Digest()
-		start = time();
+		start = time()
 		jrandom = puzzles.PuzzleSolver.solve_puzzle(irandom, rhit, ihit, difficulty, rhash)
 		#print(puzzles.PuzzleSolver.verify_puzzle(irandom, jrandom, rhit, ihit, difficulty, rhash))
-		end = time();
-		print(difficulty, iteration, end - start);
+		end = time()
+		print(difficulty, iteration, end - start)

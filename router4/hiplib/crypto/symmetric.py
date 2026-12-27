@@ -18,18 +18,18 @@
 from Crypto.Cipher import AES
 
 class SymmetricCrypto():
-	BLOCK_SIZE = 0x0;
-	KEY_SIZE_BITS = 0x0;
+	BLOCK_SIZE = 0x0
+	KEY_SIZE_BITS = 0x0
 	# PKCS7 padding is described in
 	# https://tools.ietf.org/html/rfc5652
 	def pad(self, plaintext, block_size):
 		#return plaintext + bytearray((block_size - len(plaintext) % block_size) * \
 		#	chr(block_size - len(plaintext) % block_size), encoding="ascii")
-		return plaintext;
+		return plaintext
 
 	def unpad(self, ciphertext):
 		#return ciphertext[:-ord(ciphertext[len(ciphertext) - 1])];	
-		return ciphertext;
+		return ciphertext
 		
 	def encrypt(self, key, iv, data):
 		pass
@@ -37,20 +37,20 @@ class SymmetricCrypto():
 		pass
 
 class NullCipher(SymmetricCrypto):
-	BLOCK_SIZE = 0x10;
-	KEY_SIZE_BITS = 0x0;
-	ALG_ID = 0x1;
+	BLOCK_SIZE = 0x10
+	KEY_SIZE_BITS = 0x0
+	ALG_ID = 0x1
 	def encrypt(self, key = None, iv = None, data = None):
-		return data;
+		return data
 	def decrypt(self, key = None, iv = None, data = None):
-		return data;
+		return data
 
 class AESCipher(SymmetricCrypto):
 
-	KEY_SIZE_BITS = 0x10;
-	MODE_CBC = AES.MODE_CBC;
-	BLOCK_SIZE = AES.block_size;
-	ALG_ID = 0x2;
+	KEY_SIZE_BITS = 0x10
+	MODE_CBC = AES.MODE_CBC
+	BLOCK_SIZE = AES.block_size
+	ALG_ID = 0x2
 
 	"""
 	Advanced Encryption Standard
@@ -62,22 +62,22 @@ class AESCipher(SymmetricCrypto):
 		"""
 		Encryptes the plaintext using
 		"""
-		cipher = AES.new(key, AESCipher.MODE_CBC, iv);
-		return cipher.encrypt(self.pad(data, AESCipher.BLOCK_SIZE));
+		cipher = AES.new(key, AESCipher.MODE_CBC, iv)
+		return cipher.encrypt(self.pad(data, AESCipher.BLOCK_SIZE))
 
 	def decrypt(self, key, iv, data):
 		"""
 		This method decryptes the ciphertext
 		"""
-		cipher = AES.new(key, AESCipher.MODE_CBC, iv);
-		return self.unpad(cipher.decrypt(data));
+		cipher = AES.new(key, AESCipher.MODE_CBC, iv)
+		return self.unpad(cipher.decrypt(data))
 
 class AES128CBCCipher(SymmetricCrypto):
 
-	KEY_SIZE_BITS = 0x10;
-	MODE_CBC = AES.MODE_CBC;
-	BLOCK_SIZE = AES.block_size;
-	ALG_ID = 0x2;
+	KEY_SIZE_BITS = 0x10
+	MODE_CBC = AES.MODE_CBC
+	BLOCK_SIZE = AES.block_size
+	ALG_ID = 0x2
 	
 	"""
 	Advanced Encryption Standard
@@ -89,22 +89,22 @@ class AES128CBCCipher(SymmetricCrypto):
 		"""
 		Encryptes the plaintext using
 		"""
-		cipher = AES.new(key, AES128CBCCipher.MODE_CBC, iv);
-		return cipher.encrypt(self.pad(data, AES128CBCCipher.BLOCK_SIZE));
+		cipher = AES.new(key, AES128CBCCipher.MODE_CBC, iv)
+		return cipher.encrypt(self.pad(data, AES128CBCCipher.BLOCK_SIZE))
 
 	def decrypt(self, key, iv, data):
 		"""
 		This method decryptes the ciphertext
 		"""
-		cipher = AES.new(key, AES128CBCCipher.MODE_CBC, iv);
-		return self.unpad(cipher.decrypt(data));
+		cipher = AES.new(key, AES128CBCCipher.MODE_CBC, iv)
+		return self.unpad(cipher.decrypt(data))
 
 class AES256CBCCipher(SymmetricCrypto):
 
-	KEY_SIZE_BITS = 0x20;
-	MODE_CBC = AES.MODE_CBC;
-	BLOCK_SIZE = AES.block_size;
-	ALG_ID = 0x4;
+	KEY_SIZE_BITS = 0x20
+	MODE_CBC = AES.MODE_CBC
+	BLOCK_SIZE = AES.block_size
+	ALG_ID = 0x4
 	
 	"""
 	Advanced Encryption Standard
@@ -116,12 +116,12 @@ class AES256CBCCipher(SymmetricCrypto):
 		"""
 		Encryptes the plaintext using
 		"""
-		cipher = AES.new(key, AES256CBCCipher.MODE_CBC, iv);
-		return cipher.encrypt(self.pad(data, AES256CBCCipher.BLOCK_SIZE));
+		cipher = AES.new(key, AES256CBCCipher.MODE_CBC, iv)
+		return cipher.encrypt(self.pad(data, AES256CBCCipher.BLOCK_SIZE))
 
 	def decrypt(self, key, iv, data):
 		"""
 		This method decryptes the ciphertext
 		"""
-		cipher = AES.new(key, AES256CBCCipher.MODE_CBC, iv);
-		return self.unpad(cipher.decrypt(data));
+		cipher = AES.new(key, AES256CBCCipher.MODE_CBC, iv)
+		return self.unpad(cipher.decrypt(data))

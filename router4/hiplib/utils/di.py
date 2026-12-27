@@ -20,45 +20,45 @@ class DIFactory():
 	@staticmethod
 	def get(type, value):
 		if type == DomainID.DI_FQDN:
-			return FQDNDomainID(value);
+			return FQDNDomainID(value)
 		elif type == DomainID.DI_NAI:
-			return NAIDomainID(value);
-		return DomainID(); 
+			return NAIDomainID(value)
+		return DomainID()
 
 class DomainID():
-	DI_NONE = 0x0;
-	DI_FQDN = 0x1;
-	DI_NAI  = 0x2;
+	DI_NONE = 0x0
+	DI_FQDN = 0x1
+	DI_NAI  = 0x2
 
 	def __init__(self, buffer = None):
-		self.buffer = [];
+		self.buffer = []
 	def to_byte_array(self):
-		return self.buffer;
+		return self.buffer
 	def get_length(self):
-		return 0;
+		return 0
 	def get_type(self):
-		return self.DI_NONE;
+		return self.DI_NONE
 
 class FQDNDomainID(DomainID):
 	def __init__(self, buffer = None):
 		if buffer:
-			self.buffer = buffer;
+			self.buffer = buffer
 	def to_byte_array(self):
-		return self.buffer;
+		return self.buffer
 	def get_length(self):
-		return len(self.buffer);
+		return len(self.buffer)
 	def get_type(self):
-		return self.DI_FQDN;
+		return self.DI_FQDN
 
 class NAIDomainID(DomainID):
 	def __init__(self, buffer = None):
 		if buffer:
-			self.buffer = buffer;
+			self.buffer = buffer
 	def to_byte_array(self):
-		return self.buffer;
+		return self.buffer
 	def get_length(self):
-		return len(self.buffer);
+		return len(self.buffer)
 	def get_type(self):
-		return self.DI_NAI;
+		return self.DI_NAI
 	def __str__(self):
-		return "Type: " + str(self.get_type()) + ", Value: " + self.to_byte_array().decode("ascii"); 
+		return "Type: " + str(self.get_type()) + ", Value: " + self.to_byte_array().decode("ascii")

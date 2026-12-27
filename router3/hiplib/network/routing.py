@@ -28,13 +28,13 @@ class Routing():
 		"""
 		Adds default route for IPv6 packets
 		"""
-		system("ip -6 route add %s dev %s" % (prefix, interface));
+		system("ip -6 route add %s dev %s" % (prefix, interface))
 	@staticmethod
 	def del_hip_default_route(interface = "hip0", prefix="2001:0020::/28"):
 		"""
 		Removes default route for IPv6 packets
 		"""
-		system("ip -6 route del %s dev %s" % (prefix, interface));
+		system("ip -6 route del %s dev %s" % (prefix, interface))
 
 	@staticmethod
 	def get_IPv4_default_route_interface():
@@ -43,7 +43,7 @@ class Routing():
 		"""
 		gws=netifaces.gateways()
 		try:
-			index = list(gws["default"].keys())[0];
+			index = list(gws["default"].keys())[0]
 			return gws["default"][index][1]
 		except:
 			return None
@@ -52,21 +52,21 @@ class Routing():
 		"""
 		Gets default IPv4 address
 		"""
-		interface = Routing.get_IPv4_default_route_interface();
-		addresses = netifaces.ifaddresses(interface);
+		interface = Routing.get_IPv4_default_route_interface()
+		addresses = netifaces.ifaddresses(interface)
 		for k in list(addresses.keys()):
 			if re.match("[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}", addresses[k][0]["addr"]):
 				return addresses[k][0]["addr"]
-		return None;
+		return None
 	@staticmethod
 	def get_default_IPv4_address_iface(iface):
 		"""
 		Gets default IPv4 address
 		"""
 		#interface = Routing.get_IPv4_default_route_interface();
-		addresses = netifaces.ifaddresses(iface);
+		addresses = netifaces.ifaddresses(iface)
 		for k in list(addresses.keys()):
 			if re.match("[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}", addresses[k][0]["addr"]):
 				return addresses[k][0]["addr"]
-		return None;
+		return None
 

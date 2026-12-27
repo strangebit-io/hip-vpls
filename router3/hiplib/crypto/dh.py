@@ -121,7 +121,7 @@ DH_GROUP_17_PRIME = """
 	CC8F6D7E BF48E1D8 14CC5ED2 0F8037E0 A79715EE F29BE328 06A1D58B
 	B7C5DA76 F550AA3D 8A1FBFF0 EB19CCB1 A313D55C DA56C9EC 2EF29632
 	387FE8D7 6E3C0468 043E8F66 3F4860EE 12BF2D5B 0B7474D6 E694F91E
-	6DCC4024 FFFFFFFF FFFFFFFF""";
+	6DCC4024 FFFFFFFF FFFFFFFF"""
 
 DH_GROUP_18_PRIME = """
 	FFFFFFFF FFFFFFFF C90FDAA2 2168C234 C4C6628B 80DC1CD1
@@ -166,38 +166,38 @@ DH_GROUP_18_PRIME = """
 	B1D510BD 7EE74D73 FAF36BC3 1ECFA268 359046F4 EB879F92
 	4009438B 481C6CD7 889A002E D5EE382B C9190DA6 FC026E47
 	9558E447 5677E9AA 9E3050E2 765694DF C81F56E8 80B96E71
-	60C980DD 98EDD3DF FFFFFFFF FFFFFFFF""";
+	60C980DD 98EDD3DF FFFFFFFF FFFFFFFF"""
 
-DH_GROUP_5_BINARY_PRIME = misc.Math.bytes_to_int(bytearray(unhexlify(DH_GROUP_5_PRIME.replace(" ", "").replace("\n", "").replace("\t", ""))));
-DH_GROUP_5_GENERATOR = 2;
-DH_GROUP_5_EXPONENT_LENGTH = 192;
+DH_GROUP_5_BINARY_PRIME = misc.Math.bytes_to_int(bytearray(unhexlify(DH_GROUP_5_PRIME.replace(" ", "").replace("\n", "").replace("\t", ""))))
+DH_GROUP_5_GENERATOR = 2
+DH_GROUP_5_EXPONENT_LENGTH = 192
 
-DH_GROUP_14_BINARY_PRIME = misc.Math.bytes_to_int(bytearray(unhexlify(DH_GROUP_14_PRIME.replace(" ", "").replace("\n", "").replace("\t", ""))));
-DH_GROUP_14_GENERATOR = 2;
-DH_GROUP_14_EXPONENT_LENGTH = 256;
+DH_GROUP_14_BINARY_PRIME = misc.Math.bytes_to_int(bytearray(unhexlify(DH_GROUP_14_PRIME.replace(" ", "").replace("\n", "").replace("\t", ""))))
+DH_GROUP_14_GENERATOR = 2
+DH_GROUP_14_EXPONENT_LENGTH = 256
 
-DH_GROUP_15_BINARY_PRIME = misc.Math.bytes_to_int(bytearray(unhexlify(DH_GROUP_15_PRIME.replace(" ", "").replace("\n", "").replace("\t", ""))));
-DH_GROUP_15_GENERATOR = 2;
-DH_GROUP_15_EXPONENT_LENGTH = 384;
+DH_GROUP_15_BINARY_PRIME = misc.Math.bytes_to_int(bytearray(unhexlify(DH_GROUP_15_PRIME.replace(" ", "").replace("\n", "").replace("\t", ""))))
+DH_GROUP_15_GENERATOR = 2
+DH_GROUP_15_EXPONENT_LENGTH = 384
 
-DH_GROUP_16_BINARY_PRIME = misc.Math.bytes_to_int(bytearray(unhexlify(DH_GROUP_16_PRIME.replace(" ", "").replace("\n", "").replace("\t", ""))));
-DH_GROUP_16_GENERATOR = 2;
-DH_GROUP_16_EXPONENT_LENGTH = 512;
+DH_GROUP_16_BINARY_PRIME = misc.Math.bytes_to_int(bytearray(unhexlify(DH_GROUP_16_PRIME.replace(" ", "").replace("\n", "").replace("\t", ""))))
+DH_GROUP_16_GENERATOR = 2
+DH_GROUP_16_EXPONENT_LENGTH = 512
 
-DH_GROUP_17_BINARY_PRIME = misc.Math.bytes_to_int(bytearray(unhexlify(DH_GROUP_17_PRIME.replace(" ", "").replace("\n", "").replace("\t", ""))));
-DH_GROUP_17_GENERATOR = 2;
-DH_GROUP_17_EXPONENT_LENGTH = 768;
+DH_GROUP_17_BINARY_PRIME = misc.Math.bytes_to_int(bytearray(unhexlify(DH_GROUP_17_PRIME.replace(" ", "").replace("\n", "").replace("\t", ""))))
+DH_GROUP_17_GENERATOR = 2
+DH_GROUP_17_EXPONENT_LENGTH = 768
 
-DH_GROUP_18_BINARY_PRIME = misc.Math.bytes_to_int(bytearray(unhexlify(DH_GROUP_18_PRIME.replace(" ", "").replace("\n", "").replace("\t", ""))));
-DH_GROUP_18_GENERATOR = 2;
-DH_GROUP_18_EXPONENT_LENGTH = 1024;
+DH_GROUP_18_BINARY_PRIME = misc.Math.bytes_to_int(bytearray(unhexlify(DH_GROUP_18_PRIME.replace(" ", "").replace("\n", "").replace("\t", ""))))
+DH_GROUP_18_GENERATOR = 2
+DH_GROUP_18_EXPONENT_LENGTH = 1024
 
 from os import urandom
 
-SUPPORTED_DH_GROUPS = [0x3, 0x4];
+SUPPORTED_DH_GROUPS = [0x3, 0x4]
 
 class DH():
-	ALG_ID = 0x0;
+	ALG_ID = 0x0
 	def __init__(self):
 		pass
 	def generate_private_key(self):
@@ -216,163 +216,163 @@ class DHFactory():
 	@staticmethod
 	def get_dh(group):
 		if group == 0x3:
-			return DH5();
+			return DH5()
 		elif group == 0x4:
-			return DH15();
+			return DH15()
 		else:
-			raise Exception("Not supported");
+			raise Exception("Not supported")
 
 class DH5():
-	ALG_ID = 0x3;
+	ALG_ID = 0x3
 	def __init__(self):
-		self.p = DH_GROUP_5_BINARY_PRIME;
-		self.g = DH_GROUP_5_GENERATOR;
-		self.exp_size = DH_GROUP_5_EXPONENT_LENGTH;
+		self.p = DH_GROUP_5_BINARY_PRIME
+		self.g = DH_GROUP_5_GENERATOR
+		self.exp_size = DH_GROUP_5_EXPONENT_LENGTH
 
 	def generate_private_key(self):
-		self.private_key = misc.Math.bytes_to_int(bytearray(urandom(self.exp_size)));
-		return self.private_key;
+		self.private_key = misc.Math.bytes_to_int(bytearray(urandom(self.exp_size)))
+		return self.private_key
 
 	def generate_public_key(self):
-		self.public_key = misc.Math.square_and_multiply(self.g, self.private_key, self.p);
-		return self.public_key;
+		self.public_key = misc.Math.square_and_multiply(self.g, self.private_key, self.p)
+		return self.public_key
 
 	def compute_shared_secret(self, other_public_key):
-		self.shared_secret = misc.Math.square_and_multiply(other_public_key, self.private_key, self.p);
-		return self.shared_secret;
+		self.shared_secret = misc.Math.square_and_multiply(other_public_key, self.private_key, self.p)
+		return self.shared_secret
 
 	def encode_public_key(self):
-		return misc.Math.int_to_bytes(self.public_key);
+		return misc.Math.int_to_bytes(self.public_key)
 
 	@staticmethod
 	def decode_public_key(buffer):
-		return misc.Math.bytes_to_int(buffer);
+		return misc.Math.bytes_to_int(buffer)
 
 class DH14():
 
 	def __init__(self):
-		self.p = DH_GROUP_14_BINARY_PRIME;
-		self.g = DH_GROUP_14_GENERATOR;
-		self.exp_size = DH_GROUP_14_EXPONENT_LENGTH;
+		self.p = DH_GROUP_14_BINARY_PRIME
+		self.g = DH_GROUP_14_GENERATOR
+		self.exp_size = DH_GROUP_14_EXPONENT_LENGTH
 
 	def generate_private_key(self):
-		self.private_key = misc.Math.bytes_to_int(bytearray(urandom(self.exp_size)));
-		return self.private_key;
+		self.private_key = misc.Math.bytes_to_int(bytearray(urandom(self.exp_size)))
+		return self.private_key
 
 	def generate_public_key(self):
-		self.public_key = misc.Math.square_and_multiply(self.g, self.private_key, self.p);
-		return self.public_key;
+		self.public_key = misc.Math.square_and_multiply(self.g, self.private_key, self.p)
+		return self.public_key
 
 	def compute_shared_secret(self, other_public_key):
-		self.shared_secret = misc.Math.square_and_multiply(other_public_key, self.private_key, self.p);
-		return self.shared_secret;
+		self.shared_secret = misc.Math.square_and_multiply(other_public_key, self.private_key, self.p)
+		return self.shared_secret
 
 	def encode_public_key(self):
-		return misc.Math.int_to_bytes(self.public_key);
+		return misc.Math.int_to_bytes(self.public_key)
 	@staticmethod
 	def decode_public_key(buffer):
-		return misc.Math.bytes_to_int(buffer);
+		return misc.Math.bytes_to_int(buffer)
 
 class DH15():
-	ALG_ID = 0x4;
+	ALG_ID = 0x4
 	def __init__(self):
-		self.p = DH_GROUP_15_BINARY_PRIME;
-		self.g = DH_GROUP_15_GENERATOR;
-		self.exp_size = DH_GROUP_15_EXPONENT_LENGTH;
+		self.p = DH_GROUP_15_BINARY_PRIME
+		self.g = DH_GROUP_15_GENERATOR
+		self.exp_size = DH_GROUP_15_EXPONENT_LENGTH
 
 	def generate_private_key(self):
-		self.private_key = misc.Math.bytes_to_int(bytearray(urandom(self.exp_size)));
-		return self.private_key;
+		self.private_key = misc.Math.bytes_to_int(bytearray(urandom(self.exp_size)))
+		return self.private_key
 
 	def generate_public_key(self):
-		self.public_key = misc.Math.square_and_multiply(self.g, self.private_key, self.p);
-		return self.public_key;
+		self.public_key = misc.Math.square_and_multiply(self.g, self.private_key, self.p)
+		return self.public_key
 
 	def compute_shared_secret(self, other_public_key):
-		self.shared_secret = misc.Math.square_and_multiply(other_public_key, self.private_key, self.p);
-		return self.shared_secret;
+		self.shared_secret = misc.Math.square_and_multiply(other_public_key, self.private_key, self.p)
+		return self.shared_secret
 
 	def encode_public_key(self):
-		return misc.Math.int_to_bytes(self.public_key);
+		return misc.Math.int_to_bytes(self.public_key)
 	
 	@staticmethod
 	def decode_public_key(buffer):
-		return misc.Math.bytes_to_int(buffer);
+		return misc.Math.bytes_to_int(buffer)
 
 class DH16():
 
 	def __init__(self):
-		self.p = DH_GROUP_16_BINARY_PRIME;
-		self.g = DH_GROUP_16_GENERATOR;
-		self.exp_size = DH_GROUP_16_EXPONENT_LENGTH;
+		self.p = DH_GROUP_16_BINARY_PRIME
+		self.g = DH_GROUP_16_GENERATOR
+		self.exp_size = DH_GROUP_16_EXPONENT_LENGTH
 
 	def generate_private_key(self):
-		self.private_key = misc.Math.bytes_to_int(bytearray(urandom(self.exp_size)));
-		return self.private_key;
+		self.private_key = misc.Math.bytes_to_int(bytearray(urandom(self.exp_size)))
+		return self.private_key
 
 	def generate_public_key(self):
-		self.public_key = misc.Math.square_and_multiply(self.g, self.private_key, self.p);
-		return self.public_key;
+		self.public_key = misc.Math.square_and_multiply(self.g, self.private_key, self.p)
+		return self.public_key
 
 	def compute_shared_secret(self, other_public_key):
-		self.shared_secret = misc.Math.square_and_multiply(other_public_key, self.private_key, self.p);
-		return self.shared_secret;
+		self.shared_secret = misc.Math.square_and_multiply(other_public_key, self.private_key, self.p)
+		return self.shared_secret
 
 	def encode_public_key(self):
-		return misc.Math.int_to_bytes(self.public_key);
+		return misc.Math.int_to_bytes(self.public_key)
 
 	@staticmethod
 	def decode_public_key(buffer):
-		return misc.Math.bytes_to_int(buffer);
+		return misc.Math.bytes_to_int(buffer)
 
 class DH17():
 
 	def __init__(self):
-		self.p = DH_GROUP_17_BINARY_PRIME;
-		self.g = DH_GROUP_17_GENERATOR;
-		self.exp_size = DH_GROUP_17_EXPONENT_LENGTH;
+		self.p = DH_GROUP_17_BINARY_PRIME
+		self.g = DH_GROUP_17_GENERATOR
+		self.exp_size = DH_GROUP_17_EXPONENT_LENGTH
 
 	def generate_private_key(self):
-		self.private_key = misc.Math.bytes_to_int(bytearray(urandom(self.exp_size)));
-		return self.private_key;
+		self.private_key = misc.Math.bytes_to_int(bytearray(urandom(self.exp_size)))
+		return self.private_key
 
 	def generate_public_key(self):
-		self.public_key = misc.Math.square_and_multiply(self.g, self.private_key, self.p);
-		return self.public_key;
+		self.public_key = misc.Math.square_and_multiply(self.g, self.private_key, self.p)
+		return self.public_key
 
 	def compute_shared_secret(self, other_public_key):
-		self.shared_secret = misc.Math.square_and_multiply(other_public_key, self.private_key, self.p);
-		return self.shared_secret;
+		self.shared_secret = misc.Math.square_and_multiply(other_public_key, self.private_key, self.p)
+		return self.shared_secret
 
 	def encode_public_key(self):
-		return misc.Math.int_to_bytes(self.public_key);
+		return misc.Math.int_to_bytes(self.public_key)
 
 	@staticmethod
 	def decode_public_key(buffer):
-		return misc.Math.bytes_to_int(buffer);
+		return misc.Math.bytes_to_int(buffer)
 
 class DH18():
 
 	def __init__(self):
-		self.p = DH_GROUP_18_BINARY_PRIME;
-		self.g = DH_GROUP_18_GENERATOR;
-		self.exp_size = DH_GROUP_18_EXPONENT_LENGTH;
+		self.p = DH_GROUP_18_BINARY_PRIME
+		self.g = DH_GROUP_18_GENERATOR
+		self.exp_size = DH_GROUP_18_EXPONENT_LENGTH
 
 	def generate_private_key(self):
-		self.private_key = misc.Math.bytes_to_int(bytearray(urandom(self.exp_size)));
-		return self.private_key;
+		self.private_key = misc.Math.bytes_to_int(bytearray(urandom(self.exp_size)))
+		return self.private_key
 
 	def generate_public_key(self):
-		self.public_key = misc.Math.square_and_multiply(self.g, self.private_key, self.p);
-		return self.public_key;
+		self.public_key = misc.Math.square_and_multiply(self.g, self.private_key, self.p)
+		return self.public_key
 
 	def compute_shared_secret(self, other_public_key):
-		self.shared_secret = misc.Math.square_and_multiply(other_public_key, self.private_key, self.p);
-		return self.shared_secret;
+		self.shared_secret = misc.Math.square_and_multiply(other_public_key, self.private_key, self.p)
+		return self.shared_secret
 
 	def encode_public_key(self):
-		return misc.Math.int_to_bytes(self.public_key);
+		return misc.Math.int_to_bytes(self.public_key)
 
 	@staticmethod
 	def decode_public_key(buffer):
-		return misc.Math.bytes_to_int(buffer);
+		return misc.Math.bytes_to_int(buffer)

@@ -195,9 +195,9 @@ class Tunnel(object):
 			parameter 'ip' should be string representation of IP address
 			This does the same as ifconfig.
 		"""
-		sock = socket.socket(socket.AF_INET6, socket.SOCK_STREAM);
+		sock = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
 		# Work around for the IPv6 addresses
-		system("ifconfig %s add %s" % (self.name.decode("ascii"), ip));
+		system("ifconfig %s add %s" % (self.name.decode("ascii"), ip))
 		ifreq = struct.pack('16sH', self.name, self.IFF_UP|self.IFF_POINTOPOINT|self.IFF_RUNNING|self.IFF_MULTICAST)
 		fcntl.ioctl(sock, self.SIOCSIFFLAGS, ifreq)
 

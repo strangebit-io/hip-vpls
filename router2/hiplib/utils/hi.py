@@ -37,203 +37,203 @@ import logging
 
 class HostID():
 
-	HI_DSA = 0x3;
-	HI_RSA = 0x5;
-	HI_ECDSA = 0x7;
-	HI_ECDSA_LOW = 0x9;
+	HI_DSA = 0x3
+	HI_RSA = 0x5
+	HI_ECDSA = 0x7
+	HI_ECDSA_LOW = 0x9
 
 	def __init__(self):
 		pass
 	def to_byte_array(self):
-		return None;
+		return None
 	def get_length(self):
-		return 0;
+		return 0
 	def get_algorithm(self):
-		return 0x0;
+		return 0x0
 
 # https://tools.ietf.org/html/rfc3110#section-2
 class RSAHostID(HostID):
 	def __init__(self, exponent = None, modulus = None):
-		exponent_bytes = Math.int_to_bytes(exponent);
-		modulus_bytes = Math.int_to_bytes(modulus);
-		exponent_length = len(exponent_bytes);
-		self.exponent_length_field_length = 0x1;
+		exponent_bytes = Math.int_to_bytes(exponent)
+		modulus_bytes = Math.int_to_bytes(modulus)
+		exponent_length = len(exponent_bytes)
+		self.exponent_length_field_length = 0x1
 		if len(exponent_bytes) > 255:
-			self.exponent_length_field_length = 0x3;
+			self.exponent_length_field_length = 0x3
 		self.buffer = bytearray([0] * (self.exponent_length_field_length + \
-						len(exponent_bytes) + len(modulus_bytes)));
-		offset = 0x1;
+						len(exponent_bytes) + len(modulus_bytes)))
+		offset = 0x1
 		if exponent_length > 255:
-			self.buffer[1] = (exponent_length >> 8) & 0xFF;
-			self.buffer[2] = (exponent_length) & 0xFF;
-			offset = 0x3;
+			self.buffer[1] = (exponent_length >> 8) & 0xFF
+			self.buffer[2] = (exponent_length) & 0xFF
+			offset = 0x3
 		else:
-			self.buffer[0] = len(exponent_bytes);
-		self.buffer[offset:offset + len(exponent_bytes)] = exponent_bytes;
-		offset += len(exponent_bytes);
-		self.buffer[offset:offset + len(modulus_bytes)] = modulus_bytes;
+			self.buffer[0] = len(exponent_bytes)
+		self.buffer[offset:offset + len(exponent_bytes)] = exponent_bytes
+		offset += len(exponent_bytes)
+		self.buffer[offset:offset + len(modulus_bytes)] = modulus_bytes
 
 	@staticmethod
 	def from_byte_buffer(buffer):
-		offset = 0;
+		offset = 0
 		if buffer[offset] == 0x0:
-			exponent_length = (buffer[offset + 1] << 8) | buffer[offset + 2];
-			offset = 0x3;
+			exponent_length = (buffer[offset + 1] << 8) | buffer[offset + 2]
+			offset = 0x3
 		else:
-			exponent_length = buffer[offset];
-			offset = 0x1;
-		exponent = buffer[offset:offset + exponent_length];
-		offset += exponent_length;
-		modulus = buffer[offset:];
-		return RSAHostID(Math.bytes_to_int(exponent), Math.bytes_to_int(modulus));
+			exponent_length = buffer[offset]
+			offset = 0x1
+		exponent = buffer[offset:offset + exponent_length]
+		offset += exponent_length
+		modulus = buffer[offset:]
+		return RSAHostID(Math.bytes_to_int(exponent), Math.bytes_to_int(modulus))
 
 	def to_byte_array(self):
-		return self.buffer;
+		return self.buffer
 
 	def get_length(self):
-		return len(self.buffer);
+		return len(self.buffer)
 
 	def get_exponent(self):
-		offset = 0x1;
+		offset = 0x1
 		if self.buffer[0] == 0x0:
-			exponent_length = (self.buffer[1] << 8);
-			exponent_length |= (self.buffer[2] & 0xFF);
-			offset = 0x3;
+			exponent_length = (self.buffer[1] << 8)
+			exponent_length |= (self.buffer[2] & 0xFF)
+			offset = 0x3
 		else:
-			exponent_length = self.buffer[0];
-		return Math.bytes_to_int(self.buffer[offset:offset + exponent_length]);
+			exponent_length = self.buffer[0]
+		return Math.bytes_to_int(self.buffer[offset:offset + exponent_length])
 
 	def get_modulus(self):
-		offset = 0x1;
+		offset = 0x1
 		if self.buffer[0] == 0x0:
-			exponent_length = (self.buffer[1] << 8);
-			exponent_length |= (self.buffer[2] & 0xFF);
-			offset = 0x3;
+			exponent_length = (self.buffer[1] << 8)
+			exponent_length |= (self.buffer[2] & 0xFF)
+			offset = 0x3
 		else:
-			exponent_length = self.buffer[0];
-		return Math.bytes_to_int(self.buffer[offset + exponent_length:]);
+			exponent_length = self.buffer[0]
+		return Math.bytes_to_int(self.buffer[offset + exponent_length:])
 
 	def get_algorithm(self):
-		return self.HI_RSA;
+		return self.HI_RSA
 
 class ECDSAHostID(HostID):
 
-	NIST_P_256_CURVE_ID = 0x1;
-	NIST_P_256_LENGTH = 0x20;
-	NIST_P_384_CURVE_ID = 0x2;
-	NIST_P_384_LENGTH = 0x30;
+	NIST_P_256_CURVE_ID = 0x1
+	NIST_P_256_LENGTH = 0x20
+	NIST_P_384_CURVE_ID = 0x2
+	NIST_P_384_LENGTH = 0x30
 
-	UNCOMPRESSED_POINT = 0x4;
+	UNCOMPRESSED_POINT = 0x4
 
 	def __init__(self, curve_id, x, y):
-		self.x = Math.int_to_bytes(x);
-		self.y = Math.int_to_bytes(y);
+		self.x = Math.int_to_bytes(x)
+		self.y = Math.int_to_bytes(y)
 		if curve_id == ECDSAHostID.NIST_P_256_CURVE_ID:
 			#if self.NIST_P_256_LENGTH - len(self.x) > 0:
-			self.x = bytearray(([0] * (ECDSAHostID.NIST_P_256_LENGTH - len(self.x)))) + self.x;
-			self.y = bytearray(([0] * (ECDSAHostID.NIST_P_256_LENGTH - len(self.y)))) + self.y;
+			self.x = bytearray(([0] * (ECDSAHostID.NIST_P_256_LENGTH - len(self.x)))) + self.x
+			self.y = bytearray(([0] * (ECDSAHostID.NIST_P_256_LENGTH - len(self.y)))) + self.y
 		elif curve_id == ECDSAHostID.NIST_P_384_CURVE_ID:
 			#if self.NIST_P_384_LENGTH - len(self.x) > 0:
-			self.x = bytearray(([0] * (ECDSAHostID.NIST_P_384_LENGTH - len(self.x)))) + self.x;
-			self.y = bytearray(([0] * (ECDSAHostID.NIST_P_384_LENGTH - len(self.y)))) + self.y;
+			self.x = bytearray(([0] * (ECDSAHostID.NIST_P_384_LENGTH - len(self.x)))) + self.x
+			self.y = bytearray(([0] * (ECDSAHostID.NIST_P_384_LENGTH - len(self.y)))) + self.y
 		else:
-			raise Exception("Unsupported curve");
-		self.curve_id = bytearray([(curve_id >> 8) & 0xFF, curve_id & 0xFF]);
-		self.compression = bytearray([ECDSAHostID.UNCOMPRESSED_POINT]);
-		self.buffer = self.curve_id + self.compression + self.x + self.y;
+			raise Exception("Unsupported curve")
+		self.curve_id = bytearray([(curve_id >> 8) & 0xFF, curve_id & 0xFF])
+		self.compression = bytearray([ECDSAHostID.UNCOMPRESSED_POINT])
+		self.buffer = self.curve_id + self.compression + self.x + self.y
 
-	CURVE_ID_LENGTH = 0x2;
-	POINT_OFFSET = 0x3;
+	CURVE_ID_LENGTH = 0x2
+	POINT_OFFSET = 0x3
 
 	@staticmethod
 	def from_byte_buffer(buffer):
-		curve_id = (buffer[0] << 8) | buffer[1];
-		compression = buffer[2] & 0xFF;
+		curve_id = (buffer[0] << 8) | buffer[1]
+		compression = buffer[2] & 0xFF
 		if compression != ECDSAHostID.UNCOMPRESSED_POINT:
 			raise Exception("Only uncompressed points are supported")
 		if curve_id == ECDSAHostID.NIST_P_256_CURVE_ID:
-			x = buffer[ECDSAHostID.POINT_OFFSET:ECDSAHostID.POINT_OFFSET + ECDSAHostID.NIST_P_256_LENGTH];
-			y = buffer[ECDSAHostID.POINT_OFFSET + ECDSAHostID.NIST_P_256_LENGTH:];
+			x = buffer[ECDSAHostID.POINT_OFFSET:ECDSAHostID.POINT_OFFSET + ECDSAHostID.NIST_P_256_LENGTH]
+			y = buffer[ECDSAHostID.POINT_OFFSET + ECDSAHostID.NIST_P_256_LENGTH:]
 		elif curve_id == ECDSAHostID.NIST_P_384_CURVE_ID:
-			x = buffer[ECDSAHostID.POINT_OFFSET:ECDSAHostID.POINT_OFFSET + ECDSAHostID.NIST_P_384_LENGTH];
-			y = buffer[ECDSAHostID.POINT_OFFSET + ECDSAHostID.NIST_P_384_LENGTH:];
+			x = buffer[ECDSAHostID.POINT_OFFSET:ECDSAHostID.POINT_OFFSET + ECDSAHostID.NIST_P_384_LENGTH]
+			y = buffer[ECDSAHostID.POINT_OFFSET + ECDSAHostID.NIST_P_384_LENGTH:]
 		else:
-			raise Exception("Unsupported curve");
-		return ECDSAHostID(curve_id, Math.bytes_to_int(x), Math.bytes_to_int(y));
+			raise Exception("Unsupported curve")
+		return ECDSAHostID(curve_id, Math.bytes_to_int(x), Math.bytes_to_int(y))
 
 	def to_byte_array(self):
-		return self.buffer;
+		return self.buffer
 
 	def get_length(self):
-		return len(self.buffer);
+		return len(self.buffer)
 
 	def get_curve_id(self):
-		return self.curve_id[0] << 8 | self.curve_id[1];
+		return self.curve_id[0] << 8 | self.curve_id[1]
 
 	def get_x(self):
 		#return self.x;
-		return Math.bytes_to_int(self.x);
+		return Math.bytes_to_int(self.x)
 
 	def get_y(self):
 		#return self.y;
-		return Math.bytes_to_int(self.y);
+		return Math.bytes_to_int(self.y)
 
 	def get_algorithm(self):
-		return self.HI_ECDSA;
+		return self.HI_ECDSA
 
 class ECDSALowHostID(HostID):
-	SECP160R1_LENGTH = 0x14;
-	SECP160R1_CURVE_ID = 0x1;
-	UNCOMPRESSED_POINT = 0x4;
+	SECP160R1_LENGTH = 0x14
+	SECP160R1_CURVE_ID = 0x1
+	UNCOMPRESSED_POINT = 0x4
 
 	def __init__(self, curve_id, x, y):
-		self.x = Math.int_to_bytes(x);
-		self.y = Math.int_to_bytes(y);
+		self.x = Math.int_to_bytes(x)
+		self.y = Math.int_to_bytes(y)
 		if curve_id == ECDSALowHostID.SECP160R1_CURVE_ID:
 			#if self.SECP160R1_LENGTH - len(self.x) > 0:
-			self.x = bytearray(([0] * (ECDSALowHostID.SECP160R1_LENGTH - len(self.x)))) + self.x;
-			self.y = bytearray(([0] * (ECDSALowHostID.SECP160R1_LENGTH - len(self.y)))) + self.y;
+			self.x = bytearray(([0] * (ECDSALowHostID.SECP160R1_LENGTH - len(self.x)))) + self.x
+			self.y = bytearray(([0] * (ECDSALowHostID.SECP160R1_LENGTH - len(self.y)))) + self.y
 		else:
-			raise Exception("Unsupported curve");
-		self.curve_id = bytearray([(curve_id >> 8) & 0xFF, curve_id & 0xFF]);
-		self.compression = bytearray([ECDSALowHostID.UNCOMPRESSED_POINT]);
+			raise Exception("Unsupported curve")
+		self.curve_id = bytearray([(curve_id >> 8) & 0xFF, curve_id & 0xFF])
+		self.compression = bytearray([ECDSALowHostID.UNCOMPRESSED_POINT])
 		#self.buffer = self.curve_id + self.x + self.y;
-		self.buffer = self.curve_id + self.compression + self.x + self.y;
+		self.buffer = self.curve_id + self.compression + self.x + self.y
 
-	CURVE_ID_LENGTH = 0x2;
-	POINT_OFFSET = 0x3;
+	CURVE_ID_LENGTH = 0x2
+	POINT_OFFSET = 0x3
 	@staticmethod
 	def from_byte_buffer(buffer):
-		curve_id = (buffer[0] << 8) | buffer[1];
-		compression = buffer[2] & 0xFF;
+		curve_id = (buffer[0] << 8) | buffer[1]
+		compression = buffer[2] & 0xFF
 		if compression != ECDSALowHostID.UNCOMPRESSED_POINT:
 			raise Exception("Only uncompressed points are supported")
 		if curve_id == ECDSALowHostID.SECP160R1_CURVE_ID:
-			x = buffer[ECDSALowHostID.POINT_OFFSET:ECDSALowHostID.POINT_OFFSET + ECDSALowHostID.SECP160R1_LENGTH];
-			y = buffer[ECDSALowHostID.POINT_OFFSET + ECDSALowHostID.SECP160R1_LENGTH:];
+			x = buffer[ECDSALowHostID.POINT_OFFSET:ECDSALowHostID.POINT_OFFSET + ECDSALowHostID.SECP160R1_LENGTH]
+			y = buffer[ECDSALowHostID.POINT_OFFSET + ECDSALowHostID.SECP160R1_LENGTH:]
 		#elif curve_id == ECDSALowHostID.NIST_P_384_CURVE_ID:
 		#	x = buffer[ECDSALowHostID.CURVE_ID_LENGTH:ECDSALowHostID.CURVE_ID_LENGTH + ECDSALowHostID.SECP160R1_LENGTH];
 		#	y = buffer[ECDSALowHostID.CURVE_ID_LENGTH + ECDSALowHostID.SECP160R1_LENGTH:];
 		else:
-			raise Exception("Unsupported curve");
-		return ECDSALowHostID(curve_id, Math.bytes_to_int(x), Math.bytes_to_int(y));
+			raise Exception("Unsupported curve")
+		return ECDSALowHostID(curve_id, Math.bytes_to_int(x), Math.bytes_to_int(y))
 
 	def to_byte_array(self):
-		return self.buffer;
+		return self.buffer
 
 	def get_length(self):
-		return len(self.buffer);
+		return len(self.buffer)
 
 	def get_curve_id(self):
-		return self.curve_id[0] << 8 | self.curve_id[1];
+		return self.curve_id[0] << 8 | self.curve_id[1]
 
 	def get_x(self):
 		#return self.x;
-		return Math.bytes_to_int(self.x);
+		return Math.bytes_to_int(self.x)
 
 	def get_y(self):
 		#return self.y;
-		return Math.bytes_to_int(self.y);
+		return Math.bytes_to_int(self.y)
 
 	def get_algorithm(self):
-		return self.HI_ECDSA_LOW;
+		return self.HI_ECDSA_LOW

@@ -48,40 +48,40 @@ from hiplib.utils.misc import Utils
 
 class HITGenerator():
     def __init__(self, config):
-        self.config = config;
-        self.pubkey       = None;
-        self.hi           = None;
-        self.ipv6_address = None;
-        self.own_hit      = None;
+        self.config = config
+        self.pubkey       = None
+        self.hi           = None
+        self.ipv6_address = None
+        self.own_hit      = None
 
     def generate_hit(self):
         if self.config["security"]["sig_alg"] == 0x5: # RSA
             if self.config["security"]["hash_alg"] != 0x1: # SHA 256
                 raise Exception("Invalid hash algorithm. Must be 0x1")
-            self.pubkey = RSAPublicKey.load_pem(self.config["security"]["public_key"]);
-            self.privkey = RSAPrivateKey.load_pem(self.config["security"]["private_key"]);
-            self.hi = RSAHostID(self.pubkey.get_public_exponent(), self.pubkey.get_modulus());
-            self.ipv6_address = HIT.get_hex_formated(self.hi.to_byte_array(), HIT.SHA256_OGA);
-            self.own_hit = HIT.get(self.hi.to_byte_array(), HIT.SHA256_OGA);
+            self.pubkey = RSAPublicKey.load_pem(self.config["security"]["public_key"])
+            self.privkey = RSAPrivateKey.load_pem(self.config["security"]["private_key"])
+            self.hi = RSAHostID(self.pubkey.get_public_exponent(), self.pubkey.get_modulus())
+            self.ipv6_address = HIT.get_hex_formated(self.hi.to_byte_array(), HIT.SHA256_OGA)
+            self.own_hit = HIT.get(self.hi.to_byte_array(), HIT.SHA256_OGA)
         elif self.config["security"]["sig_alg"] == 0x7: # ECDSA
             if self.config["security"]["hash_alg"] != 0x2: # SHA 384
                 raise Exception("Invalid hash algorithm. Must be 0x2")
-            self.pubkey = ECDSAPublicKey.load_pem(self.config["security"]["public_key"]);
-            self.privkey = ECDSAPrivateKey.load_pem(self.config["security"]["private_key"]);
-            self.hi = ECDSAHostID(self.pubkey.get_curve_id(), self.pubkey.get_x(), self.pubkey.get_y());
-            self.ipv6_address = HIT.get_hex_formated(self.hi.to_byte_array(), HIT.SHA384_OGA);
-            self.own_hit = HIT.get(self.hi.to_byte_array(), HIT.SHA384_OGA);
+            self.pubkey = ECDSAPublicKey.load_pem(self.config["security"]["public_key"])
+            self.privkey = ECDSAPrivateKey.load_pem(self.config["security"]["private_key"])
+            self.hi = ECDSAHostID(self.pubkey.get_curve_id(), self.pubkey.get_x(), self.pubkey.get_y())
+            self.ipv6_address = HIT.get_hex_formated(self.hi.to_byte_array(), HIT.SHA384_OGA)
+            self.own_hit = HIT.get(self.hi.to_byte_array(), HIT.SHA384_OGA)
             #logging.debug("Responder's OGA ID %d" % (HIT.SHA384_OGA));
             #logging.debug(list(self.hi.to_byte_array()));
             #logging.debug(list(own_hit))
         elif self.config["security"]["sig_alg"] == 0x9: # ECDSA LOW
             if self.config["security"]["hash_alg"] != 0x3: # SHA 1
                 raise Exception("Invalid hash algorithm. Must be 0x3")
-            self.pubkey = ECDSALowPublicKey.load_pem(self.config["security"]["public_key"]);
-            self.privkey = ECDSALowPrivateKey.load_pem(self.config["security"]["private_key"]);
-            self.hi = ECDSALowHostID(self.pubkey.get_curve_id(), self.pubkey.get_x(), self.pubkey.get_y());
-            self.ipv6_address = HIT.get_hex_formated(self.hi.to_byte_array(), HIT.SHA1_OGA);
-            self.own_hit = HIT.get(self.hi.to_byte_array(), HIT.SHA1_OGA);
+            self.pubkey = ECDSALowPublicKey.load_pem(self.config["security"]["public_key"])
+            self.privkey = ECDSALowPrivateKey.load_pem(self.config["security"]["private_key"])
+            self.hi = ECDSALowHostID(self.pubkey.get_curve_id(), self.pubkey.get_x(), self.pubkey.get_y())
+            self.ipv6_address = HIT.get_hex_formated(self.hi.to_byte_array(), HIT.SHA1_OGA)
+            self.own_hit = HIT.get(self.hi.to_byte_array(), HIT.SHA1_OGA)
         else:
             raise Exception("Unsupported Host ID algorithm")
         print("HIT:")

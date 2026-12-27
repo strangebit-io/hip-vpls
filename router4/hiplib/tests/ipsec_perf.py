@@ -44,43 +44,43 @@ import utils
 from utils.misc import Math
 
 
-cipher_key = urandom(AES256CBCCipher.KEY_SIZE_BITS);
-hmac_key = urandom(SHA256HMAC.LENGTH);
-spi = urandom(4);
-seq = 1;
+cipher_key = urandom(AES256CBCCipher.KEY_SIZE_BITS)
+hmac_key = urandom(SHA256HMAC.LENGTH)
+spi = urandom(4)
+seq = 1
 for i in range(0, 100):
 	
-	start = time();
-	cipher = AES256CBCCipher();
-	hmac = SHA256HMAC(hmac_key);
+	start = time()
+	cipher = AES256CBCCipher()
+	hmac = SHA256HMAC(hmac_key)
 
-	iv = urandom(AES256CBCCipher.BLOCK_SIZE);
-	data = urandom(1400);
+	iv = urandom(AES256CBCCipher.BLOCK_SIZE)
+	data = urandom(1400)
 
-	padded_data = IPSec.IPSecUtils.pad(cipher.BLOCK_SIZE, list(data), 58);
-	encrypted_data = cipher.encrypt(cipher_key, iv, bytearray(padded_data));
+	padded_data = IPSec.IPSecUtils.pad(cipher.BLOCK_SIZE, list(data), 58)
+	encrypted_data = cipher.encrypt(cipher_key, iv, bytearray(padded_data))
 
-	ip_sec_packet = IPSec.IPSecPacket();
-	ip_sec_packet.set_spi(Math.bytes_to_int(spi));
-	ip_sec_packet.set_sequence(seq);
-	ip_sec_packet.add_payload(list(iv) + list(encrypted_data));
+	ip_sec_packet = IPSec.IPSecPacket()
+	ip_sec_packet.set_spi(Math.bytes_to_int(spi))
+	ip_sec_packet.set_sequence(seq)
+	ip_sec_packet.add_payload(list(iv) + list(encrypted_data))
 
-	icv = hmac.digest(bytearray(ip_sec_packet.get_byte_buffer()));
-	ip_sec_packet.add_payload(list(icv));
+	icv = hmac.digest(bytearray(ip_sec_packet.get_byte_buffer()))
+	ip_sec_packet.add_payload(list(icv))
 
 	# Send ESP packet to destination
-	ipv4_packet = IPv4.IPv4Packet();
-	ipv4_packet.set_version(IPv4.IPV4_VERSION);
-	ipv4_packet.set_destination_address([192, 168, 0, 121]);
-	ipv4_packet.set_source_address([192, 168, 0, 101]);
-	ipv4_packet.set_ttl(IPv4.IPV4_DEFAULT_TTL);
-	ipv4_packet.set_protocol(IPSec.IPSEC_PROTOCOL);
-	ipv4_packet.set_ihl(IPv4.IPV4_IHL_NO_OPTIONS);
-	ipv4_packet.set_payload(ip_sec_packet.get_byte_buffer());
+	ipv4_packet = IPv4.IPv4Packet()
+	ipv4_packet.set_version(IPv4.IPV4_VERSION)
+	ipv4_packet.set_destination_address([192, 168, 0, 121])
+	ipv4_packet.set_source_address([192, 168, 0, 101])
+	ipv4_packet.set_ttl(IPv4.IPV4_DEFAULT_TTL)
+	ipv4_packet.set_protocol(IPSec.IPSEC_PROTOCOL)
+	ipv4_packet.set_ihl(IPv4.IPV4_IHL_NO_OPTIONS)
+	ipv4_packet.set_payload(ip_sec_packet.get_byte_buffer())
 
-	seq += 1;
+	seq += 1
 
-	end = time();
+	end = time()
 
-	print(end - start);
+	print(end - start)
 	

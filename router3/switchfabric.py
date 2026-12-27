@@ -23,38 +23,38 @@ _slog.setLevel(logging.ERROR)
 
 class FIB():
     def __init__(self, file):
-        self.fib_broadcast = [];
-        self.mac_firewall = {};
-        self.fib_unicast = {};
-        self.load_mesh(file);
+        self.fib_broadcast = []
+        self.mac_firewall = {}
+        self.fib_unicast = {}
+        self.load_mesh(file)
 
     def load_mesh(self, file):
-        self.fib_broadcast = [];
+        self.fib_broadcast = []
         fd = open(file, "r")
-        pairs = fd.readlines();
+        pairs = fd.readlines()
         for mesh_pair in pairs:
             parts = mesh_pair.split(" ")
             ihit = parts[0].replace(":", "").strip()
             rhit = parts[1].replace(":", "").strip()
             ihit = bytes.fromhex(ihit)
             rhit = bytes.fromhex(rhit)
-            self.fib_broadcast.append((ihit, rhit));
+            self.fib_broadcast.append((ihit, rhit))
         # Sanity log: the broadcast/flood next-hops (one per VPLS tunnel/mesh peer).
-        _slog.info("---------------- FIB loaded from %s ----------------", file);
+        _slog.info("---------------- FIB loaded from %s ----------------", file)
         for (ihit, rhit) in self.fib_broadcast:
             _slog.info("  FIB mesh next-hop (flood): ihit=%s rhit=%s",
-                hexlify(ihit).decode("ascii"), hexlify(rhit).decode("ascii"));
-        _slog.info("  FIB broadcast next-hops: %d", len(self.fib_broadcast));
+                hexlify(ihit).decode("ascii"), hexlify(rhit).decode("ascii"))
+        _slog.info("  FIB broadcast next-hops: %d", len(self.fib_broadcast))
     
     def load_rules(self, file):
         self.mac_firewall = {}
         fd = open(file, "r")
-        pairs = fd.readlines();
+        pairs = fd.readlines()
         for mac_pair in pairs:
             parts = mac_pair.split(" ")
             mac1 = parts[0].replace(":", "").strip()
             mac2 = parts[1].replace(":", "").strip()
-            rule = parts[2].strip();
+            rule = parts[2].strip()
             mask = 1
             if rule != "allow":
                 mask = 0
@@ -77,35 +77,35 @@ class FIB():
         if dmac[5] == 0xFF and dmac[4] == 0xFF and dmac[3] == 0xFF \
             and dmac[2] == 0xFF and dmac[1] == 0xFF and dmac[0] == 0xFF:
             #logging.debug("Broadcast frame....")
-            return self.fib_broadcast;
+            return self.fib_broadcast
         #logging.debug("Searching for the next hop")
         # Multicast address
         if dmac[0] & 0x1:
             #logging.debug("Multicast frame....");
-            return self.fib_broadcast;
+            return self.fib_broadcast
         # Unicast
         #dmac = hexlify(dmac).decode("ascii")
         dmac = int.from_bytes(dmac, byteorder="little")
         #logging.debug("Looking up by the destination MAC address")
         hop = self.fib_unicast.get(dmac, None)
         if not hop:
-            return self.fib_broadcast;
+            return self.fib_broadcast
         #logging.debug("Message found in the FIB database")
-        return [hop];
+        return [hop]
 
     def set_next_hop(self, dmac, shit, rhit):
         # Broadcast address
         if dmac[5] == 0xFF and dmac[4] == 0xFF and dmac[3] == 0xFF \
             and dmac[2] == 0xFF and dmac[1] == 0xFF and dmac[0] == 0xFF:
-            return;
+            return
         # Multicast address
         if dmac[0] & 0x1:
-            return;
-        mac_str = hexlify(dmac).decode("ascii");
+            return
+        mac_str = hexlify(dmac).decode("ascii")
         dmac = int.from_bytes(dmac, byteorder="little")
         # Log only newly-learned MAC->tunnel bindings to avoid log spam.
         if dmac not in self.fib_unicast:
             _slog.info("  FIB learned: mac=%s -> next-hop ihit=%s rhit=%s",
-                mac_str, hexlify(shit).decode("ascii"), hexlify(rhit).decode("ascii"));
-        self.fib_unicast[dmac] = (shit, rhit);
+                mac_str, hexlify(shit).decode("ascii"), hexlify(rhit).decode("ascii"))
+        self.fib_unicast[dmac] = (shit, rhit)
 

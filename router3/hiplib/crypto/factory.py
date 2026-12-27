@@ -37,72 +37,72 @@ from hiplib.packets import IPSec
 class DHFactory():
 	@staticmethod
 	def get_supported_groups():
-		return [0x9, 0x8, 0x7, 0x3, 0x4, 0xa];
+		return [0x9, 0x8, 0x7, 0x3, 0x4, 0xa]
 
 	@staticmethod
 	def get(group):
 		if group == 0x7:
-			return ECDHNIST256();
+			return ECDHNIST256()
 		elif group == 0x8:
-			return ECDHNIST384();
+			return ECDHNIST384()
 		elif group == 0x9:
-			return ECDHNIST521();
+			return ECDHNIST521()
 		elif group == 0xa:
-			return ECDHSECP160R1();
+			return ECDHSECP160R1()
 		elif group == 0x3:
-			return DH5();
+			return DH5()
 		elif group == 0x4:
-			return DH15();
+			return DH15()
 		else:
-			raise Exception("Not implemented");
+			raise Exception("Not implemented")
 
 class SymmetricCiphersFactory():
 	@staticmethod
 	def get_supported_ciphers():
-		return [0x2, 0x4, 0x1];
+		return [0x2, 0x4, 0x1]
 
 	@staticmethod
 	def get(cipher):
 		if cipher == 0x2:
-			return AES128CBCCipher();
+			return AES128CBCCipher()
 		elif cipher == 0x4:
-			return AES256CBCCipher();
+			return AES256CBCCipher()
 		elif cipher == 0x1:
-			return NullCipher();
+			return NullCipher()
 		else:
-			raise Exception("Not implemented");
+			raise Exception("Not implemented")
 
 class HMACFactory():
 	@staticmethod
 	def get(alg, key):
 		if alg == 0x1 or alg == 0x10:
-			return SHA256HMAC(key);
+			return SHA256HMAC(key)
 		elif alg == 0x2 or alg == 0x20:
-			return SHA384HMAC(key);
+			return SHA384HMAC(key)
 		elif alg == 0x3 or alg == 0x30:
-			return SHA1HMAC(key);
+			return SHA1HMAC(key)
 		else:
-			raise Exception("Not implemented");
+			raise Exception("Not implemented")
 
 class HITSuitFactory():
 	@staticmethod
 	def get_supported_hash_algorithms():
-		return [0x10, 0x20];
+		return [0x10, 0x20]
 	
 class TransportFactory():
 	@staticmethod
 	def get_supported_transports():
-		return [IPSec.IPSEC_TRANSPORT_FORMAT];
+		return [IPSec.IPSEC_TRANSPORT_FORMAT]
 
 class ESPTransformFactory():
 	@staticmethod
 	def get(transform):
-		logging.debug("Transform %d " % (transform));
+		logging.debug("Transform %d " % (transform))
 		if transform == 0x7: # NULL cipher with SHA256 HMAC
-			return (NullCipher(), SHA256HMAC());
+			return (NullCipher(), SHA256HMAC())
 		elif transform == 0x8: # AES128CBC with SHA256 HMAC
-			return (AES128CBCCipher(), SHA256HMAC());
+			return (AES128CBCCipher(), SHA256HMAC())
 		elif transform == 0x9: # AES256CBC with SHA256 HMAC
-			return (AES256CBCCipher(), SHA256HMAC());
+			return (AES256CBCCipher(), SHA256HMAC())
 		else:
-			raise Exception("Not implemented");
+			raise Exception("Not implemented")

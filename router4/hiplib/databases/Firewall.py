@@ -17,30 +17,30 @@
 
 class Rule():
     def __init__(self, shit, dhit, allow = True):
-        self.shit = shit;
-        self.dhit = dhit;
-        self.allow = allow;
+        self.shit = shit
+        self.dhit = dhit
+        self.allow = allow
     def get_src(self):
-        return self.shit;
+        return self.shit
     def get_dst(self):
-        return self.dhit;
+        return self.dhit
     def is_allowed(self):
-        return self.allow;
+        return self.allow
 
 class BasicFirewall():
     def __init__(self):
-        self.rules = [];
+        self.rules = []
 
     def load_rules(self, file):
         fd = open(file, "r")
-        rules = fd.readlines();
+        rules = fd.readlines()
         for rule_desc in rules:
             parts = rule_desc.split(" ")
             rule = Rule(parts[0], parts[1], parts[2].strip() == "allow")
-            self.rules.append(rule);
+            self.rules.append(rule)
     
     def allow(self, shit, dhit):
         for rule in self.rules:
             if rule.get_src() == shit and rule.get_dst() == dhit:
-                return rule.is_allowed();
+                return rule.is_allowed()
         return False

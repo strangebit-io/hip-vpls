@@ -18,36 +18,36 @@ import logging
 
 import copy
 
-ETH_DEST_MAC_ADDRESS_OFFSET       = 0x0;
-ETH_DEST_MAC_ADDRESS_LENGTH       = 0x6;
+ETH_DEST_MAC_ADDRESS_OFFSET       = 0x0
+ETH_DEST_MAC_ADDRESS_LENGTH       = 0x6
 
-ETH_SOURCE_MAC_ADDRESS_OFFSET     = 0x6;
-ETH_SOURCE_MAC_ADDRESS_LENGTH     = 0x6;
+ETH_SOURCE_MAC_ADDRESS_OFFSET     = 0x6
+ETH_SOURCE_MAC_ADDRESS_LENGTH     = 0x6
 
-ETH_TYPE_OFFSET                   = 0xC;
-ETH_TYPE_LENGTH                   = 0x2;
+ETH_TYPE_OFFSET                   = 0xC
+ETH_TYPE_LENGTH                   = 0x2
 
-ETH_PAYLOAD_OFFSET                = 0xE;
+ETH_PAYLOAD_OFFSET                = 0xE
 
-ETH_CHECKSUM_OFFEST               = 0x0;
-ETH_CHECKSUM_LENGTH               = 0x4;
+ETH_CHECKSUM_OFFEST               = 0x0
+ETH_CHECKSUM_LENGTH               = 0x4
 
-MAX_ETHERNET_FRAME                = 0x05EE;
+MAX_ETHERNET_FRAME                = 0x05EE
 
 class EthernetFrame():
     def __init__(self, buffer = None):
-        self.buffer = buffer;
+        self.buffer = buffer
     def get_type(self):
-        buf = self.buffer[ETH_TYPE_OFFSET:ETH_TYPE_OFFSET + ETH_TYPE_LENGTH];
+        buf = self.buffer[ETH_TYPE_OFFSET:ETH_TYPE_OFFSET + ETH_TYPE_LENGTH]
         return ((buf[0] << 8) & 0xFF00 | buf[1] & 0xFF)
     def set_type(self, type):
         pass
     def get_destination(self):
-        return self.buffer[0:ETH_DEST_MAC_ADDRESS_LENGTH];
+        return self.buffer[0:ETH_DEST_MAC_ADDRESS_LENGTH]
     def set_destination(self, macAddress):
         pass
     def get_source(self):
-        return self.buffer[ETH_SOURCE_MAC_ADDRESS_OFFSET:ETH_SOURCE_MAC_ADDRESS_OFFSET + ETH_SOURCE_MAC_ADDRESS_LENGTH]; 
+        return self.buffer[ETH_SOURCE_MAC_ADDRESS_OFFSET:ETH_SOURCE_MAC_ADDRESS_OFFSET + ETH_SOURCE_MAC_ADDRESS_LENGTH]
     def set_source(self, macAddress):
         pass
     def get_payload(self):
@@ -59,4 +59,4 @@ class EthernetFrame():
     def set_checksum(self, checksum):
         pass
     def get_buffer(self):
-        return self.buffer;
+        return self.buffer

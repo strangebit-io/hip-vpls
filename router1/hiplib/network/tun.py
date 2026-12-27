@@ -17,36 +17,36 @@
 
 import sys
 import os
-sys.path.append("../");
+sys.path.append("../")
 
 from hiplib.network.pytun import TunTunnel
 from time import sleep
 
-PSEUDO_HEADER_SIZE = 0x4;
+PSEUDO_HEADER_SIZE = 0x4
 
 class Tun():
 	"""
 	Initializes the tun device
 	"""
 	def __init__(self, address = "2001::1", mtu = 1500, name = "hip0"):
-		self.name = name;
-		self.tun = TunTunnel(pattern = name);
-		self.tun.set_ipv6(address);
-		self.tun.set_mtu(mtu);
+		self.name = name
+		self.tun = TunTunnel(pattern = name)
+		self.tun.set_ipv6(address)
+		self.tun.set_mtu(mtu)
 	"""
 	Reads data from device
 	"""
 	def read(self, nbytes = 1500):
 		#return self.tun.recv(nbytes + PSEUDO_HEADER_SIZE);
-		return self.tun.recv(nbytes);
+		return self.tun.recv(nbytes)
 	"""
 	Writes buffer to device
 	"""
 	def write(self, buf):
-		return self.tun.send(buf);
+		return self.tun.send(buf)
 	"""
 	Closes TUN interface
 	"""
 	def close(self):
-		self.tun.down();
+		self.tun.down()
 

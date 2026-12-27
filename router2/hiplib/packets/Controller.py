@@ -22,29 +22,29 @@ class ControllerPacket():
     def __init__(self, buffer):
         self.buffer = buffer
     def set_packet_type(self, type):
-        self.buffer[CONTROLLER_PACKET_TYPE_OFFSSET] = (type >> 24) & 0xFF;
-        self.buffer[CONTROLLER_PACKET_TYPE_OFFSSET + 1] = (type >> 16) & 0xFF;
-        self.buffer[CONTROLLER_PACKET_TYPE_OFFSSET + 2] = (type >> 8) & 0xFF;
-        self.buffer[CONTROLLER_PACKET_TYPE_OFFSSET + 3] = type & 0xFF;
+        self.buffer[CONTROLLER_PACKET_TYPE_OFFSSET] = (type >> 24) & 0xFF
+        self.buffer[CONTROLLER_PACKET_TYPE_OFFSSET + 1] = (type >> 16) & 0xFF
+        self.buffer[CONTROLLER_PACKET_TYPE_OFFSSET + 2] = (type >> 8) & 0xFF
+        self.buffer[CONTROLLER_PACKET_TYPE_OFFSSET + 3] = type & 0xFF
     def get_packet_type(self):
         type = 0
         type = self.buffer[CONTROLLER_PACKET_TYPE_OFFSSET]
-        type = (type << 8) | self.buffer[CONTROLLER_PACKET_TYPE_OFFSSET + 1];
-        type = (type << 8) | self.buffer[CONTROLLER_PACKET_TYPE_OFFSSET + 2];
-        type = (type << 8) | self.buffer[CONTROLLER_PACKET_TYPE_OFFSSET + 3];
+        type = (type << 8) | self.buffer[CONTROLLER_PACKET_TYPE_OFFSSET + 1]
+        type = (type << 8) | self.buffer[CONTROLLER_PACKET_TYPE_OFFSSET + 2]
+        type = (type << 8) | self.buffer[CONTROLLER_PACKET_TYPE_OFFSSET + 3]
         return type
 
     def set_packet_length(self, length):
-        self.buffer[CONTROLLER_LENGTH_OFFSET] = (length >> 24) & 0xFF;
-        self.buffer[CONTROLLER_LENGTH_OFFSET + 1] = (length >> 16) & 0xFF;
-        self.buffer[CONTROLLER_LENGTH_OFFSET + 2] = (length >> 8) & 0xFF;
-        self.buffer[CONTROLLER_LENGTH_OFFSET + 3] = length & 0xFF;
+        self.buffer[CONTROLLER_LENGTH_OFFSET] = (length >> 24) & 0xFF
+        self.buffer[CONTROLLER_LENGTH_OFFSET + 1] = (length >> 16) & 0xFF
+        self.buffer[CONTROLLER_LENGTH_OFFSET + 2] = (length >> 8) & 0xFF
+        self.buffer[CONTROLLER_LENGTH_OFFSET + 3] = length & 0xFF
     def get_packet_length(self):
         length = 0
         length = self.buffer[CONTROLLER_LENGTH_OFFSET]
-        length = (length << 8) | self.buffer[CONTROLLER_LENGTH_OFFSET + 1];
-        length = (length << 8) | self.buffer[CONTROLLER_LENGTH_OFFSET + 2];
-        length = (length << 8) | self.buffer[CONTROLLER_LENGTH_OFFSET + 3];
+        length = (length << 8) | self.buffer[CONTROLLER_LENGTH_OFFSET + 1]
+        length = (length << 8) | self.buffer[CONTROLLER_LENGTH_OFFSET + 2]
+        length = (length << 8) | self.buffer[CONTROLLER_LENGTH_OFFSET + 3]
         return length
 
 HEART_BEAT_TYPE = 1
@@ -79,28 +79,28 @@ class HeartbeatPacket(ControllerPacket):
         else:
             self.buffer = buffer
     def set_packet_type(self, type):
-        self.buffer[HEART_BEAT_TYPE_OFFSSET] = (type >> 24) & 0xFF;
-        self.buffer[HEART_BEAT_TYPE_OFFSSET + 1] = (type >> 16) & 0xFF;
-        self.buffer[HEART_BEAT_TYPE_OFFSSET + 2] = (type >> 8) & 0xFF;
-        self.buffer[HEART_BEAT_TYPE_OFFSSET + 3] = type & 0xFF;
+        self.buffer[HEART_BEAT_TYPE_OFFSSET] = (type >> 24) & 0xFF
+        self.buffer[HEART_BEAT_TYPE_OFFSSET + 1] = (type >> 16) & 0xFF
+        self.buffer[HEART_BEAT_TYPE_OFFSSET + 2] = (type >> 8) & 0xFF
+        self.buffer[HEART_BEAT_TYPE_OFFSSET + 3] = type & 0xFF
     def get_packet_type(self):
         type = 0
         type = self.buffer[HEART_BEAT_TYPE_OFFSSET]
-        type = (type << 8) | self.buffer[HEART_BEAT_TYPE_OFFSSET + 1];
-        type = (type << 8) | self.buffer[HEART_BEAT_TYPE_OFFSSET + 2];
-        type = (type << 8) | self.buffer[HEART_BEAT_TYPE_OFFSSET + 3];
+        type = (type << 8) | self.buffer[HEART_BEAT_TYPE_OFFSSET + 1]
+        type = (type << 8) | self.buffer[HEART_BEAT_TYPE_OFFSSET + 2]
+        type = (type << 8) | self.buffer[HEART_BEAT_TYPE_OFFSSET + 3]
         return type
     def set_packet_length(self, length):
-        self.buffer[HEART_BEAT_LENGTH_OFFSET] = (length >> 24) & 0xFF;
-        self.buffer[HEART_BEAT_LENGTH_OFFSET + 1] = (length >> 16) & 0xFF;
-        self.buffer[HEART_BEAT_LENGTH_OFFSET + 2] = (length >> 8) & 0xFF;
-        self.buffer[HEART_BEAT_LENGTH_OFFSET + 3] = length & 0xFF;
+        self.buffer[HEART_BEAT_LENGTH_OFFSET] = (length >> 24) & 0xFF
+        self.buffer[HEART_BEAT_LENGTH_OFFSET + 1] = (length >> 16) & 0xFF
+        self.buffer[HEART_BEAT_LENGTH_OFFSET + 2] = (length >> 8) & 0xFF
+        self.buffer[HEART_BEAT_LENGTH_OFFSET + 3] = length & 0xFF
     def get_packet_length(self):
         length = 0
         length = self.buffer[HEART_BEAT_LENGTH_OFFSET]
-        length = (length << 8) | self.buffer[HEART_BEAT_LENGTH_OFFSET + 1];
-        length = (length << 8) | self.buffer[HEART_BEAT_LENGTH_OFFSET + 2];
-        length = (length << 8) | self.buffer[HEART_BEAT_LENGTH_OFFSET + 3];
+        length = (length << 8) | self.buffer[HEART_BEAT_LENGTH_OFFSET + 1]
+        length = (length << 8) | self.buffer[HEART_BEAT_LENGTH_OFFSET + 2]
+        length = (length << 8) | self.buffer[HEART_BEAT_LENGTH_OFFSET + 3]
         return length
     def set_hmac(self, hmac):
         self.buffer[HEART_BEAT_HMAC_OFFSET:HEART_BEAT_HMAC_OFFSET + HEART_BEAT_HMAC_LENGTH] = hmac
@@ -119,16 +119,16 @@ class HeartbeatPacket(ControllerPacket):
     def get_ip(self):
         return self.buffer[HEART_BEAT_IP_OFFSET:HEART_BEAT_IP_OFFSET + HEART_BEAT_IP_LENGTH]
     def set_hostname_length(self, length):
-        self.buffer[HEART_BEAT_HOST_NAME_LENGTH_OFFSET] = (length >> 24) & 0xFF;
-        self.buffer[HEART_BEAT_HOST_NAME_LENGTH_OFFSET + 1] = (length >> 16) & 0xFF;
-        self.buffer[HEART_BEAT_HOST_NAME_LENGTH_OFFSET + 2] = (length >> 8) & 0xFF;
-        self.buffer[HEART_BEAT_HOST_NAME_LENGTH_OFFSET + 3] = length & 0xFF;
+        self.buffer[HEART_BEAT_HOST_NAME_LENGTH_OFFSET] = (length >> 24) & 0xFF
+        self.buffer[HEART_BEAT_HOST_NAME_LENGTH_OFFSET + 1] = (length >> 16) & 0xFF
+        self.buffer[HEART_BEAT_HOST_NAME_LENGTH_OFFSET + 2] = (length >> 8) & 0xFF
+        self.buffer[HEART_BEAT_HOST_NAME_LENGTH_OFFSET + 3] = length & 0xFF
     def get_hostname_length(self):
         length = 0
         length = self.buffer[HEART_BEAT_HOST_NAME_LENGTH_OFFSET]
-        length = (length << 8) | self.buffer[HEART_BEAT_HOST_NAME_LENGTH_OFFSET + 1];
-        length = (length << 8) | self.buffer[HEART_BEAT_HOST_NAME_LENGTH_OFFSET + 2];
-        length = (length << 8) | self.buffer[HEART_BEAT_HOST_NAME_LENGTH_OFFSET + 3];
+        length = (length << 8) | self.buffer[HEART_BEAT_HOST_NAME_LENGTH_OFFSET + 1]
+        length = (length << 8) | self.buffer[HEART_BEAT_HOST_NAME_LENGTH_OFFSET + 2]
+        length = (length << 8) | self.buffer[HEART_BEAT_HOST_NAME_LENGTH_OFFSET + 3]
         return length
     def set_hostname(self, hostname, length):
         self.buffer[HEART_BEAT_HOST_NAME_OFFSET:HEART_BEAT_HOST_NAME_OFFSET + length] = hostname
@@ -137,7 +137,7 @@ class HeartbeatPacket(ControllerPacket):
         return self.buffer[HEART_BEAT_HOST_NAME_OFFSET:HEART_BEAT_HOST_NAME_OFFSET + length]
 
     def get_buffer(self):
-        return self.buffer;
+        return self.buffer
     
 FIREWALL_CONFIGURATION_TYPE = 2
 FIREWALL_CONFIGURATION_TYPE_OFFSSET = 0
@@ -163,28 +163,28 @@ class FirewallConfigurationPacket(ControllerPacket):
         else:
             self.buffer = buffer
     def set_packet_type(self, type):
-        self.buffer[FIREWALL_CONFIGURATION_TYPE_OFFSSET] = (type >> 24) & 0xFF;
-        self.buffer[FIREWALL_CONFIGURATION_TYPE_OFFSSET + 1] = (type >> 16) & 0xFF;
-        self.buffer[FIREWALL_CONFIGURATION_TYPE_OFFSSET + 2] = (type >> 8) & 0xFF;
-        self.buffer[FIREWALL_CONFIGURATION_TYPE_OFFSSET + 3] = type & 0xFF;
+        self.buffer[FIREWALL_CONFIGURATION_TYPE_OFFSSET] = (type >> 24) & 0xFF
+        self.buffer[FIREWALL_CONFIGURATION_TYPE_OFFSSET + 1] = (type >> 16) & 0xFF
+        self.buffer[FIREWALL_CONFIGURATION_TYPE_OFFSSET + 2] = (type >> 8) & 0xFF
+        self.buffer[FIREWALL_CONFIGURATION_TYPE_OFFSSET + 3] = type & 0xFF
     def get_packet_type(self):
         type = 0
         type = self.buffer[FIREWALL_CONFIGURATION_TYPE_OFFSSET]
-        type = (type << 8) | self.buffer[FIREWALL_CONFIGURATION_TYPE_OFFSSET + 1];
-        type = (type << 8) | self.buffer[FIREWALL_CONFIGURATION_TYPE_OFFSSET + 2];
-        type = (type << 8) | self.buffer[FIREWALL_CONFIGURATION_TYPE_OFFSSET + 3];
+        type = (type << 8) | self.buffer[FIREWALL_CONFIGURATION_TYPE_OFFSSET + 1]
+        type = (type << 8) | self.buffer[FIREWALL_CONFIGURATION_TYPE_OFFSSET + 2]
+        type = (type << 8) | self.buffer[FIREWALL_CONFIGURATION_TYPE_OFFSSET + 3]
         return type
     def set_packet_length(self, length):
-        self.buffer[FIREWALL_CONFIGURATION_LENGTH_OFFSET] = (length >> 24) & 0xFF;
-        self.buffer[FIREWALL_CONFIGURATION_LENGTH_OFFSET + 1] = (length >> 16) & 0xFF;
-        self.buffer[FIREWALL_CONFIGURATION_LENGTH_OFFSET + 2] = (length >> 8) & 0xFF;
-        self.buffer[FIREWALL_CONFIGURATION_LENGTH_OFFSET + 3] = length & 0xFF;
+        self.buffer[FIREWALL_CONFIGURATION_LENGTH_OFFSET] = (length >> 24) & 0xFF
+        self.buffer[FIREWALL_CONFIGURATION_LENGTH_OFFSET + 1] = (length >> 16) & 0xFF
+        self.buffer[FIREWALL_CONFIGURATION_LENGTH_OFFSET + 2] = (length >> 8) & 0xFF
+        self.buffer[FIREWALL_CONFIGURATION_LENGTH_OFFSET + 3] = length & 0xFF
     def get_packet_length(self):
         length = 0
         length = self.buffer[FIREWALL_CONFIGURATION_LENGTH_OFFSET]
-        length = (length << 8) | self.buffer[FIREWALL_CONFIGURATION_LENGTH_OFFSET + 1];
-        length = (length << 8) | self.buffer[FIREWALL_CONFIGURATION_LENGTH_OFFSET + 2];
-        length = (length << 8) | self.buffer[FIREWALL_CONFIGURATION_LENGTH_OFFSET + 3];
+        length = (length << 8) | self.buffer[FIREWALL_CONFIGURATION_LENGTH_OFFSET + 1]
+        length = (length << 8) | self.buffer[FIREWALL_CONFIGURATION_LENGTH_OFFSET + 2]
+        length = (length << 8) | self.buffer[FIREWALL_CONFIGURATION_LENGTH_OFFSET + 3]
         return length
     def set_hmac(self, hmac):
         self.buffer[FIREWALL_CONFIGURATION_HMAC_OFFSET:FIREWALL_CONFIGURATION_HMAC_OFFSET + FIREWALL_CONFIGURATION_HMAC_LENGTH] = hmac
@@ -280,7 +280,7 @@ class FirewallConfigurationPacket(ControllerPacket):
                                FIREWALL_CONFIGURATION_HIT_LENGTH * (2 * i + 2) + 
                                FIREWALL_CONFIGURATION_RULE_LENGTH * i + 3]  = rules[i]["rule"] & 0xFF
     def get_buffer(self):
-        return self.buffer;
+        return self.buffer
 
 HOSTS_CONFIGURATION_TYPE = 3
 HOSTS_CONFIGURATION_TYPE_OFFSSET = 0
@@ -306,28 +306,28 @@ class HostsConfigurationPacket(ControllerPacket):
         else:
             self.buffer = buffer
     def set_packet_type(self, type):
-        self.buffer[HOSTS_CONFIGURATION_TYPE_OFFSSET] = (type >> 24) & 0xFF;
-        self.buffer[HOSTS_CONFIGURATION_TYPE_OFFSSET + 1] = (type >> 16) & 0xFF;
-        self.buffer[HOSTS_CONFIGURATION_TYPE_OFFSSET + 2] = (type >> 8) & 0xFF;
-        self.buffer[HOSTS_CONFIGURATION_TYPE_OFFSSET + 3] = type & 0xFF;
+        self.buffer[HOSTS_CONFIGURATION_TYPE_OFFSSET] = (type >> 24) & 0xFF
+        self.buffer[HOSTS_CONFIGURATION_TYPE_OFFSSET + 1] = (type >> 16) & 0xFF
+        self.buffer[HOSTS_CONFIGURATION_TYPE_OFFSSET + 2] = (type >> 8) & 0xFF
+        self.buffer[HOSTS_CONFIGURATION_TYPE_OFFSSET + 3] = type & 0xFF
     def get_packet_type(self):
         type = 0
         type = self.buffer[HOSTS_CONFIGURATION_TYPE_OFFSSET]
-        type = (type << 8) | self.buffer[HOSTS_CONFIGURATION_TYPE_OFFSSET + 1];
-        type = (type << 8) | self.buffer[HOSTS_CONFIGURATION_TYPE_OFFSSET + 2];
-        type = (type << 8) | self.buffer[HOSTS_CONFIGURATION_TYPE_OFFSSET + 3];
+        type = (type << 8) | self.buffer[HOSTS_CONFIGURATION_TYPE_OFFSSET + 1]
+        type = (type << 8) | self.buffer[HOSTS_CONFIGURATION_TYPE_OFFSSET + 2]
+        type = (type << 8) | self.buffer[HOSTS_CONFIGURATION_TYPE_OFFSSET + 3]
         return type
     def set_packet_length(self, length):
-        self.buffer[HOSTS_CONFIGURATION_LENGTH_OFFSET] = (length >> 24) & 0xFF;
-        self.buffer[HOSTS_CONFIGURATION_LENGTH_OFFSET + 1] = (length >> 16) & 0xFF;
-        self.buffer[HOSTS_CONFIGURATION_LENGTH_OFFSET + 2] = (length >> 8) & 0xFF;
-        self.buffer[HOSTS_CONFIGURATION_LENGTH_OFFSET + 3] = length & 0xFF;
+        self.buffer[HOSTS_CONFIGURATION_LENGTH_OFFSET] = (length >> 24) & 0xFF
+        self.buffer[HOSTS_CONFIGURATION_LENGTH_OFFSET + 1] = (length >> 16) & 0xFF
+        self.buffer[HOSTS_CONFIGURATION_LENGTH_OFFSET + 2] = (length >> 8) & 0xFF
+        self.buffer[HOSTS_CONFIGURATION_LENGTH_OFFSET + 3] = length & 0xFF
     def get_packet_length(self):
         length = 0
         length = self.buffer[HOSTS_CONFIGURATION_LENGTH_OFFSET]
-        length = (length << 8) | self.buffer[HOSTS_CONFIGURATION_LENGTH_OFFSET + 1];
-        length = (length << 8) | self.buffer[HOSTS_CONFIGURATION_LENGTH_OFFSET + 2];
-        length = (length << 8) | self.buffer[HOSTS_CONFIGURATION_LENGTH_OFFSET + 3];
+        length = (length << 8) | self.buffer[HOSTS_CONFIGURATION_LENGTH_OFFSET + 1]
+        length = (length << 8) | self.buffer[HOSTS_CONFIGURATION_LENGTH_OFFSET + 2]
+        length = (length << 8) | self.buffer[HOSTS_CONFIGURATION_LENGTH_OFFSET + 3]
         return length
     def set_hmac(self, hmac):
         self.buffer[HOSTS_CONFIGURATION_HMAC_OFFSET:HOSTS_CONFIGURATION_HMAC_OFFSET + HOSTS_CONFIGURATION_HMAC_LENGTH] = hmac
@@ -395,7 +395,7 @@ class HostsConfigurationPacket(ControllerPacket):
         logging.debug("----------------------------------------********** -------------------------------------------")
         logging.debug(len(self.buffer))   
     def get_buffer(self):
-        return self.buffer;
+        return self.buffer
 
 
 MESH_CONFIGURATION_TYPE = 4
@@ -421,28 +421,28 @@ class MeshConfigurationPacket(ControllerPacket):
         else:
             self.buffer = buffer
     def set_packet_type(self, type):
-        self.buffer[MESH_CONFIGURATION_TYPE_OFFSSET] = (type >> 24) & 0xFF;
-        self.buffer[MESH_CONFIGURATION_TYPE_OFFSSET + 1] = (type >> 16) & 0xFF;
-        self.buffer[MESH_CONFIGURATION_TYPE_OFFSSET + 2] = (type >> 8) & 0xFF;
-        self.buffer[MESH_CONFIGURATION_TYPE_OFFSSET + 3] = type & 0xFF;
+        self.buffer[MESH_CONFIGURATION_TYPE_OFFSSET] = (type >> 24) & 0xFF
+        self.buffer[MESH_CONFIGURATION_TYPE_OFFSSET + 1] = (type >> 16) & 0xFF
+        self.buffer[MESH_CONFIGURATION_TYPE_OFFSSET + 2] = (type >> 8) & 0xFF
+        self.buffer[MESH_CONFIGURATION_TYPE_OFFSSET + 3] = type & 0xFF
     def get_packet_type(self):
         type = 0
         type = self.buffer[MESH_CONFIGURATION_TYPE_OFFSSET]
-        type = (type << 8) | self.buffer[MESH_CONFIGURATION_TYPE_OFFSSET + 1];
-        type = (type << 8) | self.buffer[MESH_CONFIGURATION_TYPE_OFFSSET + 2];
-        type = (type << 8) | self.buffer[MESH_CONFIGURATION_TYPE_OFFSSET + 3];
+        type = (type << 8) | self.buffer[MESH_CONFIGURATION_TYPE_OFFSSET + 1]
+        type = (type << 8) | self.buffer[MESH_CONFIGURATION_TYPE_OFFSSET + 2]
+        type = (type << 8) | self.buffer[MESH_CONFIGURATION_TYPE_OFFSSET + 3]
         return type
     def set_packet_length(self, length):
-        self.buffer[MESH_CONFIGURATION_LENGTH_OFFSET] = (length >> 24) & 0xFF;
-        self.buffer[MESH_CONFIGURATION_LENGTH_OFFSET + 1] = (length >> 16) & 0xFF;
-        self.buffer[MESH_CONFIGURATION_LENGTH_OFFSET + 2] = (length >> 8) & 0xFF;
-        self.buffer[MESH_CONFIGURATION_LENGTH_OFFSET + 3] = length & 0xFF;
+        self.buffer[MESH_CONFIGURATION_LENGTH_OFFSET] = (length >> 24) & 0xFF
+        self.buffer[MESH_CONFIGURATION_LENGTH_OFFSET + 1] = (length >> 16) & 0xFF
+        self.buffer[MESH_CONFIGURATION_LENGTH_OFFSET + 2] = (length >> 8) & 0xFF
+        self.buffer[MESH_CONFIGURATION_LENGTH_OFFSET + 3] = length & 0xFF
     def get_packet_length(self):
         length = 0
         length = self.buffer[MESH_CONFIGURATION_LENGTH_OFFSET]
-        length = (length << 8) | self.buffer[MESH_CONFIGURATION_LENGTH_OFFSET + 2];
-        length = (length << 8) | self.buffer[MESH_CONFIGURATION_LENGTH_OFFSET + 1];
-        length = (length << 8) | self.buffer[MESH_CONFIGURATION_LENGTH_OFFSET + 3];
+        length = (length << 8) | self.buffer[MESH_CONFIGURATION_LENGTH_OFFSET + 2]
+        length = (length << 8) | self.buffer[MESH_CONFIGURATION_LENGTH_OFFSET + 1]
+        length = (length << 8) | self.buffer[MESH_CONFIGURATION_LENGTH_OFFSET + 3]
         return length
     def set_hmac(self, hmac):
         self.buffer[MESH_CONFIGURATION_HMAC_OFFSET:MESH_CONFIGURATION_HMAC_OFFSET + MESH_CONFIGURATION_HMAC_LENGTH] = hmac
@@ -500,7 +500,7 @@ class MeshConfigurationPacket(ControllerPacket):
                                MESH_CONFIGURATION_HIT_LENGTH * (2 * i + 2)] = bytearray(mesh[i]["hit2"])
             
     def get_buffer(self):
-        return self.buffer;
+        return self.buffer
 
 ACL_CONFIGURATION_TYPE = 5
 ACL_CONFIGURATION_TYPE_OFFSSET = 0
@@ -526,28 +526,28 @@ class ACLConfigurationPacket(ControllerPacket):
         else:
             self.buffer = buffer
     def set_packet_type(self, type):
-        self.buffer[ACL_CONFIGURATION_TYPE_OFFSSET] = (type >> 24) & 0xFF;
-        self.buffer[ACL_CONFIGURATION_TYPE_OFFSSET + 1] = (type >> 16) & 0xFF;
-        self.buffer[ACL_CONFIGURATION_TYPE_OFFSSET + 2] = (type >> 8) & 0xFF;
-        self.buffer[ACL_CONFIGURATION_TYPE_OFFSSET + 3] = type & 0xFF;
+        self.buffer[ACL_CONFIGURATION_TYPE_OFFSSET] = (type >> 24) & 0xFF
+        self.buffer[ACL_CONFIGURATION_TYPE_OFFSSET + 1] = (type >> 16) & 0xFF
+        self.buffer[ACL_CONFIGURATION_TYPE_OFFSSET + 2] = (type >> 8) & 0xFF
+        self.buffer[ACL_CONFIGURATION_TYPE_OFFSSET + 3] = type & 0xFF
     def get_packet_type(self):
         type = 0
         type = self.buffer[ACL_CONFIGURATION_TYPE_OFFSSET]
-        type = (type << 8) | self.buffer[ACL_CONFIGURATION_TYPE_OFFSSET + 1];
-        type = (type << 8) | self.buffer[ACL_CONFIGURATION_TYPE_OFFSSET + 2];
-        type = (type << 8) | self.buffer[ACL_CONFIGURATION_TYPE_OFFSSET + 3];
+        type = (type << 8) | self.buffer[ACL_CONFIGURATION_TYPE_OFFSSET + 1]
+        type = (type << 8) | self.buffer[ACL_CONFIGURATION_TYPE_OFFSSET + 2]
+        type = (type << 8) | self.buffer[ACL_CONFIGURATION_TYPE_OFFSSET + 3]
         return type
     def set_packet_length(self, length):
-        self.buffer[ACL_CONFIGURATION_LENGTH_OFFSET] = (length >> 24) & 0xFF;
-        self.buffer[ACL_CONFIGURATION_LENGTH_OFFSET + 1] = (length >> 16) & 0xFF;
-        self.buffer[ACL_CONFIGURATION_LENGTH_OFFSET + 2] = (length >> 8) & 0xFF;
-        self.buffer[ACL_CONFIGURATION_LENGTH_OFFSET + 3] = length & 0xFF;
+        self.buffer[ACL_CONFIGURATION_LENGTH_OFFSET] = (length >> 24) & 0xFF
+        self.buffer[ACL_CONFIGURATION_LENGTH_OFFSET + 1] = (length >> 16) & 0xFF
+        self.buffer[ACL_CONFIGURATION_LENGTH_OFFSET + 2] = (length >> 8) & 0xFF
+        self.buffer[ACL_CONFIGURATION_LENGTH_OFFSET + 3] = length & 0xFF
     def get_packet_length(self):
         length = 0
         length = self.buffer[ACL_CONFIGURATION_LENGTH_OFFSET]
-        length = (length << 8) | self.buffer[ACL_CONFIGURATION_LENGTH_OFFSET + 2];
-        length = (length << 8) | self.buffer[ACL_CONFIGURATION_LENGTH_OFFSET + 1];
-        length = (length << 8) | self.buffer[ACL_CONFIGURATION_LENGTH_OFFSET + 3];
+        length = (length << 8) | self.buffer[ACL_CONFIGURATION_LENGTH_OFFSET + 2]
+        length = (length << 8) | self.buffer[ACL_CONFIGURATION_LENGTH_OFFSET + 1]
+        length = (length << 8) | self.buffer[ACL_CONFIGURATION_LENGTH_OFFSET + 3]
         return length
     def set_hmac(self, hmac):
         self.buffer[ACL_CONFIGURATION_HMAC_OFFSET:ACL_CONFIGURATION_HMAC_OFFSET + ACL_CONFIGURATION_HMAC_LENGTH] = hmac
@@ -643,4 +643,4 @@ class ACLConfigurationPacket(ControllerPacket):
                                ACL_CONFIGURATION_MAC_LENGTH * (2 * i + 2) + 
                                ACL_CONFIGURATION_RULE_LENGTH * i + 3]  = rules[i]["rule"] & 0xFF
     def get_buffer(self):
-        return self.buffer;
+        return self.buffer

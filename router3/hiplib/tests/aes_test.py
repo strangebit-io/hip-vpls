@@ -17,9 +17,9 @@
 
 from os import urandom
 from symmetric import *
-key = urandom(AESCipher.KEY_SIZE_128_BITS);
-iv = urandom(AESCipher.BLOCK_SIZE);
-data = bytearray("Hello world!".encode("ascii"));
-cipher = AESCipher(AESCipher.MODE_CBC, key, iv);
-ciphertext = cipher.encrypt(data);
-assert cipher.decrypt(ciphertext) == b"Hello world!";
+key = urandom(AESCipher.KEY_SIZE_128_BITS)
+iv = urandom(AESCipher.BLOCK_SIZE)
+data = bytearray("Hello world!".encode("ascii"))
+cipher = AESCipher(AESCipher.MODE_CBC, key, iv)
+ciphertext = cipher.encrypt(data)
+assert cipher.decrypt(ciphertext) == b"Hello world!"
