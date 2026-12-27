@@ -70,6 +70,7 @@ from hiplib.utils.puzzles import PuzzleSolver
 from hiplib.crypto import factory
 from hiplib.crypto.asymmetric import RSAPublicKey, RSAPrivateKey, ECDSAPublicKey, ECDSAPrivateKey, RSASHA256Signature, ECDSALowPublicKey, ECDSALowPrivateKey, ECDSASHA384Signature, ECDSASHA1Signature
 from hiplib.crypto.factory import HMACFactory, SymmetricCiphersFactory, ESPTransformFactory
+from hiplib.crypto.digest import SHA256HMAC
 from hiplib.crypto.symmetric import NullCipher
 # Tun interface
 from hiplib.network import tun
@@ -2724,6 +2725,12 @@ class HIPLib():
             traceback.print_exc()
         return []
 
+    def _esp_icv_length(self, hmac_alg):
+        # Threaded ESP suites 7, 8 and 9 use HMAC-SHA-256-128 (RFC 4868, section 2.3).
+        if self._threads and isinstance(hmac_alg, SHA256HMAC):
+            return 16
+        return hmac_alg.LENGTH
+
     def process_ip_sec_packet(self, packet):
         """
         This routine is responsible for reading IPSec packets
@@ -2785,7 +2792,8 @@ class HIPLib():
             logging.debug(hexlify(cipher_key));
             """
 
-            icv         = ip_sec_packet.get_byte_buffer()[-hmac_alg.LENGTH:]
+            icv_len = self._esp_icv_length(hmac_alg)
+            icv = data[-icv_len:]
 
             #logging.debug("Calculating ICV over IPSec packet");
             #logging.debug(list(ip_sec_packet.get_byte_buffer())[:-hmac_alg.LENGTH]);
@@ -2797,7 +2805,7 @@ class HIPLib():
             """
 
             _t = perf_counter()
-            _computed_icv = hmac_alg.digest(ip_sec_packet.get_byte_buffer()[:-hmac_alg.LENGTH])
+            _computed_icv = hmac_alg.digest(data[:-icv_len])[:icv_len]
             perfstats.record("rx_hmac", perf_counter() - _t)
             if not compare_digest(icv, _computed_icv):
                 logging.critical("Invalid ICV in IPSec packet")
@@ -2808,7 +2816,7 @@ class HIPLib():
                 with self._sa_lock:
                     if sa_record is self.ip_sec_sa.get_record_or_none(src_str, dst_str):
                         sv.previous_rx = None
-            padded_data = ip_sec_packet.get_payload()[:-hmac_alg.LENGTH]
+            padded_data = ip_sec_packet.get_payload()[:-icv_len]
             #logging.debug("Encrypted padded data");
             #logging.debug(padded_data);
 
@@ -3033,7 +3041,7 @@ class HIPLib():
                 #logging.debug(bytearray(icv))
                 #logging.debug("--------------------------------------------")
 
-                ip_sec_packet.add_payload(icv)
+                ip_sec_packet.add_payload(icv[:self._esp_icv_length(hmac_alg)])
 
                 # Send ESP packet to destination.
                 # The IPv4/ESP header is constant for this association (fixed
