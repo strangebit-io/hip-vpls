@@ -746,7 +746,7 @@ class EncryptedParameter(HIPParameter):
 		return self.buffer[offset:offset + enc_data_length]
 
 
-HIP_NOTIFICATION_TYPE             = 0x281
+HIP_NOTIFICATION_TYPE             = 0x340
 HIP_NOTIFICATION_RESERVED_LENGTH  = 0x2
 HIP_NOTIFY_DATA_TYPE_LENGTH       = 0x2
 
@@ -787,22 +787,17 @@ class NotificationParameter(HIPParameter):
 		return (self.buffer[HIP_NOTIFY_MESSAGE_TYPE_OFFSET] << 8) | (self.buffer[HIP_NOTIFY_MESSAGE_TYPE_OFFSET + 1])
 	def set_notify_message_type(self, type):
 		self.buffer[HIP_NOTIFY_MESSAGE_TYPE_OFFSET] = (type >> 8)
-		self.buffer[HIP_NOTIFY_MESSAGE_TYPE_OFFSET] = (type & 0xFF)
+		self.buffer[HIP_NOTIFY_MESSAGE_TYPE_OFFSET + 1] = (type & 0xFF)
 	def get_notification_data(self):
-		length = self.get_length()
-		if length > HIP_NOTIFICATION_RESERVED_LENGTH + HIP_NOTIFY_DATA_TYPE_LENGTH:
-			raise Exception("Notification data was already set")
-		offset = HIP_NOTIFICATION_DATA_OFFSET
-		data_boundary = length - HIP_NOTIFICATION_RESERVED_LENGTH - HIP_NOTIFY_DATA_TYPE_LENGTH
-		return self.buffer[offset:offset + data_boundary]
+		end = HIP_TLV_LENGTH + self.get_length()
+		if not HIP_NOTIFICATION_DATA_OFFSET <= end <= len(self.buffer):
+			raise ValueError("Invalid NOTIFICATION length")
+		return self.buffer[HIP_NOTIFICATION_DATA_OFFSET:end]
 	def set_notification_data(self, data):
 		length = self.get_length()
 		if length > HIP_NOTIFICATION_RESERVED_LENGTH + HIP_NOTIFY_DATA_TYPE_LENGTH:
 			raise Exception("Notification data was already set")
-		padding = 4 - len(data) % 4
-		offset = HIP_NOTIFICATION_DATA_OFFSET
-		self.buffer += bytearray([0] * (len(data) + padding))
-		self.buffer[offset:offset + len(data)] = data
+		self.buffer.extend(data)
 		self.set_length(length + len(data))
 		padding = (8 - len(self.buffer) % 8) % 8
 		self.buffer += bytearray([0] * padding)

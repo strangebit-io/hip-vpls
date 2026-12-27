@@ -583,6 +583,10 @@ class HIPLib():
 
             hip_packet = HIP.HIPPacket(ipv4_packet.get_payload())
 
+            # RFC 7401 section 6.13 allows ignoring NOTIFY without creating state.
+            if hip_packet.get_packet_type() == HIP.HIP_NOTIFY_PACKET:
+                return []
+
             ihit = hip_packet.get_senders_hit()
             rhit = hip_packet.get_receivers_hit()
 
@@ -2382,12 +2386,6 @@ class HIPLib():
                         response = [self._make_update(sv, ack=seq)]
                     if response and hip_state.is_r2_sent():
                         hip_state.established()
-            elif hip_packet.get_packet_type() == HIP.HIP_NOTIFY_PACKET:
-                logging.info("NOTIFY packet")
-                if hip_state.is_i1_sent() or hip_state.is_i2_sent() or hip_state.is_unassociated() or hip_state.is_closing() or hip_state.closed():
-                    logging.debug("Dropping the packet...")
-                    return []
-                # process the packet...
             elif hip_packet.get_packet_type() == HIP.HIP_CLOSE_PACKET:
                 logging.info("CLOSE packet")
                 if hip_state.is_i1_sent() or hip_state.is_unassociated():
