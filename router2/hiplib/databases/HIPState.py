@@ -110,6 +110,7 @@ class StateVariables():
 		self.r1_counter = 0;
 		self.i1_timeout = time.time() + DEFAULT_TIMEOUT_SECONDS;
 		self.i1_retries = 0;
+		self.i1_groups = ()
 		self.i2_timeout = time.time() + DEFAULT_TIMEOUT_SECONDS;
 		self.i2_retries = 0;
 		self.i2_packet = None;

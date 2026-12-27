@@ -366,6 +366,7 @@ class HIPLib():
             sv.src = src;
             sv.dst = dst;
             sv.is_responder = False;
+            sv.i1_groups = tuple(dh_groups_param.get_groups())
             sv.i1_timeout = time.time() + self.config["general"]["i1_timeout_s"];
             sv.i1_retries = 1;
             response.append((bytearray(ipv4_packet.get_buffer()), (dst_str, 0)));
@@ -700,15 +701,14 @@ class HIPLib():
                     return [];
                 offered_dh_groups = dh_groups_param_initiator.get_groups();
                 supported_dh_groups = self.config["security"]["supported_DH_groups"];
-                selected_dh_group = None;
-                for group in offered_dh_groups:
-                    if group in supported_dh_groups:
-                        dh_groups_param.add_groups([group]);
-                        selected_dh_group = group;
-                        break;
-                if not selected_dh_group:
-                    logging.debug("Unsupported DH group");
-                    return [];
+                if not supported_dh_groups:
+                    return []
+                # RFC 7401 sections 6.7 and 6.8. Advertise the selected group first.
+                selected_dh_group = next(
+                    (g for g in supported_dh_groups if g in offered_dh_groups),
+                    supported_dh_groups[0])
+                remaining = [g for g in supported_dh_groups if g != selected_dh_group]
+                dh_groups_param.add_groups([selected_dh_group] + remaining)
 
                 dh = factory.DHFactory.get(selected_dh_group);
                 private_key = dh.generate_private_key();
@@ -1053,21 +1053,6 @@ class HIPLib():
                 if not signature_param:
                     logging.critical("Missing signature parameter");
                     return [];
-                if not dh_param.get_group_id() in dh_groups_param.get_groups():
-                    logging.critical("Manipulation of DH group");
-                    # Change the state to unassociated... drop the BEX
-                    return [];
-                
-                start_time = time.time();
-                jrandom = PuzzleSolver.solve_puzzle(irandom, hip_packet.get_receivers_hit(), hip_packet.get_senders_hit(), puzzle_param.get_k_value(), r_hash)
-                logging.debug("Puzzle was solved and verified....");
-                end_time = time.time();
-                if (end_time - start_time) > (2 << (puzzle_param.get_lifetime() - 32)):
-                    logging.critical("Maximum time to solve the puzzle exceeded. Dropping the packet...");
-                    # Abandon the BEX
-                    hip_state.unassociated();
-                    self.self._clear_state(sv)
-                    return [];
 
                 buf = bytearray([]);
 
@@ -1125,17 +1110,20 @@ class HIPLib():
                 
                 logging.debug("DH public key value: %d ", Math.bytes_to_int(dh_param.get_public_value()));
 
-                offered_dh_groups = dh_groups_param.get_groups();
-                supported_dh_groups = self.config["security"]["supported_DH_groups"];
-                selected_dh_group = None;
-                for group in supported_dh_groups:
-                    if group in offered_dh_groups:
-                        selected_dh_group = group;
-                        break;
-                if not selected_dh_group:
-                    logging.critical("Unsupported DH group");
-                    # Transition to unassociated state
-                    raise Exception("Unsupported DH group");
+                selected_dh_group = dh_param.get_group_id()
+                groups = dh_groups_param.get_groups()
+                if (not groups or selected_dh_group != groups[0]
+                        or selected_dh_group not in sv.i1_groups):
+                    return []
+
+                # PuzzleSolver takes HIT-R first and hashes HIT-I before HIT-R.
+                start = time.monotonic()
+                jrandom = PuzzleSolver.solve_puzzle(
+                    irandom, sv.rhit, sv.ihit, puzzle_param.get_k_value(), r_hash)
+                if time.monotonic() - start > 2 ** (puzzle_param.get_lifetime() - 32):
+                    hip_state.unassociated()
+                    self._clear_state(sv)
+                    return []
 
                 dh = factory.DHFactory.get(selected_dh_group);
                 private_key  = dh.generate_private_key();
@@ -1258,8 +1246,7 @@ class HIPLib():
                 mac_param = HIP.MACParameter();
 
                 # Compute HMAC here
-                #R1 Counter 8
-				#ESP info 65
+                # ESP_INFO (65), optional R1_COUNTER (129)
 				#Solution 321
 				#DH 513
 				#Cipher 579
@@ -1283,19 +1270,17 @@ class HIPLib():
 
                 #buf += transport_param.get_byte_buffer();
 
+                buf = esp_info_param.get_byte_buffer()
                 if r1_counter_param:
-                    buf = r1_counter_param.get_byte_buffer();
-                    buf += esp_info_param.get_byte_buffer();
-                else:
-                    buf = esp_info_param.get_byte_buffer();
+                    buf += r1_counter_param.get_byte_buffer()
 				
                 buf += solution_param.get_byte_buffer() + \
                         dh_param.get_byte_buffer() + \
                         cipher_param.get_byte_buffer() + \
                         hi_param.get_byte_buffer();
 
-                if echo_signed:
-                    buf += echo_signed.get_byte_buffer();
+                if echo_signed_resp:
+                    buf += echo_signed_resp.get_byte_buffer()
 
                 buf += transport_param.get_byte_buffer();
                 buf += esp_transform_param.get_byte_buffer()
@@ -1336,8 +1321,7 @@ class HIPLib():
                 #buf += transport_param.get_byte_buffer() + \
                 #        mac_param.get_byte_buffer();
 
-                #R1 Counter 8
-				#ESP info 65
+                # ESP_INFO (65), optional R1_COUNTER (129)
 				#Solution 321
 				#DH 513
 				#Cipher 579
@@ -1348,11 +1332,9 @@ class HIPLib():
 				#MAC 61505
 
 				# Compute HMAC here
+                buf = esp_info_param.get_byte_buffer()
                 if r1_counter_param:
-                    buf = r1_counter_param.get_byte_buffer();
-                    buf += esp_info_param.get_byte_buffer();
-                else:
-                    buf = esp_info_param.get_byte_buffer();
+                    buf += r1_counter_param.get_byte_buffer()
 				
                 buf += solution_param.get_byte_buffer() + \
                         dh_param.get_byte_buffer() + \
@@ -1393,8 +1375,7 @@ class HIPLib():
                 hip_i2_packet.set_version(HIP.HIP_VERSION);
                 hip_i2_packet.set_length(HIP.HIP_DEFAULT_PACKET_LENGTH);
 
-                #R1 Counter 8
-				#ESP info 65
+                # ESP_INFO (65), optional R1_COUNTER (129)
 				#Solution 321
 				#DH 513
 				#Cipher 579
@@ -1405,15 +1386,15 @@ class HIPLib():
 				#MAC 61505
 
                 
+                hip_i2_packet.add_parameter(esp_info_param)
                 if r1_counter_param:
-                    hip_i2_packet.add_parameter(r1_counter_param);
-                hip_i2_packet.add_parameter(esp_info_param);
+                    hip_i2_packet.add_parameter(r1_counter_param)
                 hip_i2_packet.add_parameter(solution_param);
                 hip_i2_packet.add_parameter(dh_param);
                 hip_i2_packet.add_parameter(cipher_param);
                 hip_i2_packet.add_parameter(hi_param);
-                if echo_signed:
-                    hip_i2_packet.add_parameter(echo_signed);
+                if echo_signed_resp:
+                    hip_i2_packet.add_parameter(echo_signed_resp)
                 hip_i2_packet.add_parameter(transport_param);
                 hip_i2_packet.add_parameter(esp_transform_param);
                 hip_i2_packet.add_parameter(mac_param);
@@ -1511,7 +1492,9 @@ class HIPLib():
                 mac_param           = None;
                 signature_param     = None;
                 echo_signed         = None;
-                parameters          = hip_packet.get_parameters();
+                parameters = hip_packet.get_parameters()
+                if any(a.get_type() > b.get_type() for a, b in zip(parameters, parameters[1:])):
+                    return []
                 iv_length           = None;
                 encrypted_param     = None;
 
@@ -1645,17 +1628,21 @@ class HIPLib():
                 jrandom = solution_param.get_solution(r_hash.LENGTH);
                 irandom = solution_param.get_random(r_hash.LENGTH);
                 if not PuzzleSolver.verify_puzzle(
-                     irandom, 
-                    jrandom, 
-                    hip_packet.get_senders_hit(), 
-                    hip_packet.get_receivers_hit(), 
+                    irandom, jrandom, sv.rhit, sv.ihit,
                     solution_param.get_k_value(), r_hash):
                     logging.debug("Puzzle was not solved....");
                     return [];
                 logging.debug("Puzzle was solved");
 
-                dh = self.dh_storage[r1_counter_param.get_counter()].get(Utils.ipv6_bytes_to_hex_formatted(ihit), 
-                    Utils.ipv6_bytes_to_hex_formatted(rhit));
+                if not r1_counter_param:
+                    return []
+                pending = self.dh_storage.get(r1_counter_param.get_counter())
+                if pending is None:
+                    return []
+                dh = pending.get(Utils.ipv6_bytes_to_hex_formatted(ihit),
+                                 Utils.ipv6_bytes_to_hex_formatted(rhit))
+                if dh is None or dh_param.get_group_id() != dh.ALG_ID:
+                    return []
 
                 public_key_r = dh.decode_public_key(dh_param.get_public_value());
                 shared_secret = dh.compute_shared_secret(public_key_r);
@@ -1764,8 +1751,7 @@ class HIPLib():
                 hip_i2_packet.set_version(HIP.HIP_VERSION);
                 hip_i2_packet.set_length(HIP.HIP_DEFAULT_PACKET_LENGTH);
 
-                #R1 Counter 8
-				#ESP info 65
+                # ESP_INFO (65), optional R1_COUNTER (129)
 				#Solution 321
 				#DH 513
 				#Cipher 579
@@ -1776,11 +1762,9 @@ class HIPLib():
 				#MAC 61505
 
                 # Compute HMAC here
+                buf = esp_info_param.get_byte_buffer()
                 if r1_counter_param:
-                    buf = r1_counter_param.get_byte_buffer();
-                    buf += esp_info_param.get_byte_buffer();
-                else:
-                    buf = esp_info_param.get_byte_buffer();
+                    buf += r1_counter_param.get_byte_buffer()
 
                 buf += solution_param.get_byte_buffer() + \
                     dh_param.get_byte_buffer() + \
@@ -1814,8 +1798,7 @@ class HIPLib():
                 hip_i2_packet.set_version(HIP.HIP_VERSION);
                 hip_i2_packet.set_length(HIP.HIP_DEFAULT_PACKET_LENGTH);
 
-                #R1 Counter 8
-				#ESP info 65
+                # ESP_INFO (65), optional R1_COUNTER (129)
 				#Solution 321
 				#DH 513
 				#Cipher 579
@@ -1825,11 +1808,9 @@ class HIPLib():
 				#Esp transform 4095
 				#MAC 61505
 
+                buf = esp_info_param.get_byte_buffer()
                 if r1_counter_param:
-                    buf = r1_counter_param.get_byte_buffer();
-                    buf += esp_info_param.get_byte_buffer();
-                else:
-                    buf = esp_info_param.get_byte_buffer();
+                    buf += r1_counter_param.get_byte_buffer()
 				
                 buf += solution_param.get_byte_buffer() + \
                     dh_param.get_byte_buffer() + \
@@ -1926,7 +1907,7 @@ class HIPLib():
 
                 signature = signature_alg.sign(bytearray(buf));
 
-                signature_param = HIP.Signature2Parameter();
+                signature_param = HIP.SignatureParameter()
                 signature_param.set_signature_algorithm(self.config["security"]["sig_alg"]);
                 signature_param.set_signature(signature);
 
@@ -2125,8 +2106,8 @@ class HIPLib():
                     if isinstance(parameter, HIP.ESPInfoParameter):
                         logging.debug("ESP info parameter");
                         esp_info_param = parameter;
-                    if isinstance(parameter, HIP.Signature2Parameter):
-                        logging.debug("Signature2 parameter");
+                    if isinstance(parameter, HIP.SignatureParameter):
+                        logging.debug("Signature parameter")
                         signature_param = parameter;
                     if isinstance(parameter, HIP.MAC2Parameter):
                         logging.debug("MAC2 parameter");	
@@ -2994,6 +2975,7 @@ class HIPLib():
                     sv.is_responder = False;
                     sv.i1_timeout = time.time() + self.config["general"]["i1_timeout_s"];
                     sv.i1_retries += 1;
+                sv.i1_groups = tuple(dh_groups_param.get_groups())
             elif hip_state.is_established():
                 #logging.debug("Sending IPSEC packet...")
                 # IPv6 fields
@@ -3361,7 +3343,7 @@ class HIPLib():
                 if time.time() >= sv.i1_timeout:
                     sv.i1_timeout = time.time() + self.config["general"]["i1_timeout_s"];
                     dh_groups_param = HIP.DHGroupListParameter();
-                    dh_groups_param.add_groups(self.config["security"]["supported_DH_groups"]);
+                    dh_groups_param.add_groups(sv.i1_groups)
                     # Create I1 packet
                     hip_i1_packet = HIP.I1Packet();
                     
