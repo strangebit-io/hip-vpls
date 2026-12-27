@@ -448,6 +448,12 @@ class HIPLib():
         ip.set_payload(update.get_buffer())
         return bytes(ip.get_buffer()), (Utils.ipv4_bytes_to_string(sv.dst), 0)
 
+    def _esp_keys(self, material, index, mac, cipher, sender, receiver):
+        # RFC 7402 §7 puts the greater sender HIT first. The helper below
+        # selects the first block when its first HIT is smaller.
+        first, second = (receiver, sender) if self._threads else (sender, receiver)
+        return Utils.get_keys_esp(material, index, mac, cipher, first, second)
+
     def _esp_records(self, sv):
         peer = sv.ihit if sv.is_responder else sv.rhit
         tx = self.ip_sec_sa.get_record(Utils.ipv6_bytes_to_hex_formatted(self.own_hit),
@@ -500,10 +506,8 @@ class HIPLib():
                              Math.int_to_bytes(secret), info.info, 2 * size)
 
         def replacement(old, spi, sender, receiver):
-            # RFC 7402 section 7 assigns block zero to the greater sender HIT.
-            # get_keys_esp selects block zero when its first argument is smaller.
             aes, mac = old.aes_alg.ALG_ID, old.hmac_alg.ALG_ID
-            keys = Utils.get_keys_esp(material, 0, mac, aes, receiver, sender)
+            keys = self._esp_keys(material, 0, mac, aes, sender, receiver)
             record = SA.SecurityAssociationRecord(aes, mac, *keys, old.src, old.dst)
             record.set_spi(spi)
             return record
@@ -1967,11 +1971,7 @@ class HIPLib():
                 # I2 PACKET
                 # Responder
                 # OUT DIRECTION (IHIT - sender, RHIT - OWN)
-                # The first key out is for larger HIT
-                # If OWN HIT is larger then we SHOULD use the first key 
-                # THen we should pass the larger (or own) HIT first
-                #if Utils.is_hit_smaller(ihit, rhit):
-                (cipher_key, hmac_key) = Utils.get_keys_esp(
+                (cipher_key, hmac_key) = self._esp_keys(
                         keymat,
                         keymat_index, 
                         hmac.ALG_ID, 
@@ -1995,18 +1995,7 @@ class HIPLib():
                 logging.debug("I2 Initiators SPI: %s %s %s", hex(initiators_spi), src_str, dst_str);
                 
                 # IN DIRECTION (IHIT - sender, RHIT - OWN)
-                """
-                (cipher_key, hmac_key) = Utils.get_keys_esp(
-                    keymat, 
-                    keymat_index, 
-                    hmac.ALG_ID, 
-                    cipher.ALG_ID, 
-                    rhit, ihit);
-                """
-
-                # If OWN HIT is smaller then we SHOULD use the first key 
-                # THen we should pass the larger (or own) HIT first
-                (cipher_key, hmac_key) = Utils.get_keys_esp(
+                (cipher_key, hmac_key) = self._esp_keys(
                     keymat,
                     keymat_index, 
                     hmac.ALG_ID, 
@@ -2209,7 +2198,7 @@ class HIPLib():
                 logging.debug("DERIVING KEYS")
                 logging.debug(keymat)
 
-                (cipher_key, hmac_key) = Utils.get_keys_esp(
+                (cipher_key, hmac_key) = self._esp_keys(
                     keymat,
                     keymat_index, 
                     hmac.ALG_ID, 
@@ -2232,10 +2221,8 @@ class HIPLib():
                 self.ip_sec_sa.add_record(Utils.ipv6_bytes_to_hex_formatted(rhit), 
                     Utils.ipv6_bytes_to_hex_formatted(ihit), sa_record);
                 
-                # Outgoing SA (HITa, HITb)
                 # IN DIRECTION (IHIT - sender, RHIT - OWN)
-                
-                (cipher_key, hmac_key) = Utils.get_keys_esp(
+                (cipher_key, hmac_key) = self._esp_keys(
                     keymat, 
                     keymat_index, 
                     hmac.ALG_ID, 

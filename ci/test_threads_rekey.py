@@ -13,7 +13,7 @@ logging.getLogger("hipls.perf").addHandler(logging.NullHandler())
 
 from hiplib.hlib import HIPLib, RSASHA256Signature  # noqa: E402
 from hiplib.packets.Ethernet import EthernetFrame  # noqa: E402
-from hiplib.packets.HIP import AckParameter  # noqa: E402
+from hiplib.packets.HIP import AckParameter, HIPPacket  # noqa: E402
 
 
 def router(number):
@@ -62,6 +62,17 @@ class ThreadsRekey(unittest.TestCase):
     def check_data(self, src, dst):
         packet = send(src, dst)
         self.assertEqual(dst.process_ip_sec_packet(packet)[0], bytearray(range(60)))
+
+    def test_initial_esp_key_order(self):
+        # RFC 7402 section 7 assigns the first ESP key pair to the larger HIT.
+        material, = self.a.keymat_storage.storage.values()
+        i2 = HIPPacket(state(self.a).i2_packet.get_payload())
+        offset = i2.get_parameters()[0].get_keymat_index()
+        for sender in sorted((self.a, self.b), key=lambda node: node.own_hit, reverse=True):
+            tx, _ = records(sender)
+            for key in (tx.aes_key, tx.hmac_key):
+                self.assertTrue(key == material[offset:offset + len(key)])
+                offset += len(key)
 
     def test_clear_state_removes_both_esp_records(self):
         a, b = self.a, self.b
