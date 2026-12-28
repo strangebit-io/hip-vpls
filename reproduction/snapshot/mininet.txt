@@ -1,0 +1,245 @@
+91912998a5d4ba40a5c549fe20b93f700bbae7bf
+ Container hip-vpls-mininet-run-61f1fd3d20d2 Creating 
+ Container hip-vpls-mininet-run-61f1fd3d20d2 Created 
+/etc/openvswitch/conf.db does not exist ... (warning).
+Creating empty database /etc/openvswitch/conf.db.
+Starting ovsdb-server.
+Configuring Open vSwitch system IDs.
+Enabling remote OVSDB managers.
+2026-12-28T16:57:28Z|00001|vlog|INFO|opened log file /var/log/openvswitch/ovs-vswitchd.log
+2026-12-28T16:57:28Z|00002|ovs_numa|INFO|Discovered 8 CPU cores on NUMA node 0
+2026-12-28T16:57:28Z|00003|ovs_numa|INFO|Discovered 1 NUMA nodes and 8 CPU cores
+2026-12-28T16:57:28Z|00004|reconnect|INFO|unix:/var/run/openvswitch/db.sock: connecting...
+2026-12-28T16:57:28Z|00005|netlink_socket|INFO|netlink: could not enable listening to all nsid (Operation not permitted)
+2026-12-28T16:57:28Z|00006|reconnect|INFO|unix:/var/run/openvswitch/db.sock: connected
+Threaded router snapshot: c6ee9c00f043c1880ca89cb96e7af900dc422dd8
+r1 mode=threads rekey_after_packets=10000000
+r2 mode=threads rekey_after_packets=10000000
+r3 mode=threads rekey_after_packets=10000000
+r4 mode=threads rekey_after_packets=10000000
+*** Error setting resource limits. Mininet's performance may be affected.
+*** Creating network
+*** Adding controller
+*** Adding hosts:
+h1 h2 h3 h4 r1 r2 r3 r4 
+*** Adding switches:
+s1 s2 s3 s4 s1000 
+*** Adding links:
+(h1, s1) (h2, s2) (h3, s3) (h4, s4) (s1, r1) (s2, r2) (s3, r3) (s4, r4) (s1000, r1) (s1000, r2) (s1000, r3) (s1000, r4) 
+*** Configuring hosts
+h1 h2 h3 h4 r1 r2 r3 r4 
+*** Starting controller
+c0 
+*** Starting 5 switches
+s1 s2 s3 s4 s1000 ...
+*** r1 data-plane mode: threads
+Actual changes:
+tx-scatter-gather: off
+tx-checksum-ip-generic: off
+tx-scatter-gather-fraglist: off
+tx-generic-segmentation: off [not requested]
+tx-tcp-segmentation: off [not requested]
+tx-tcp-ecn-segmentation: off [not requested]
+tx-tcp-mangleid-segmentation: off [not requested]
+tx-tcp6-segmentation: off [not requested]
+tx-udp-segmentation: off [not requested]
+tx-checksum-sctp: off
+rx-checksum: off
+Actual changes:
+tx-scatter-gather: off
+tx-checksum-ip-generic: off
+tx-scatter-gather-fraglist: off
+tx-generic-segmentation: off [not requested]
+tx-tcp-segmentation: off [not requested]
+tx-tcp-ecn-segmentation: off [not requested]
+tx-tcp-mangleid-segmentation: off [not requested]
+tx-tcp6-segmentation: off [not requested]
+tx-udp-segmentation: off [not requested]
+tx-checksum-sctp: off
+rx-checksum: off
+Actual changes:
+tx-scatter-gather: off
+tx-checksum-ip-generic: off
+tx-scatter-gather-fraglist: off
+tx-generic-segmentation: off [not requested]
+tx-tcp-segmentation: off [not requested]
+tx-tcp-ecn-segmentation: off [not requested]
+tx-tcp-mangleid-segmentation: off [not requested]
+tx-tcp6-segmentation: off [not requested]
+tx-udp-segmentation: off [not requested]
+tx-checksum-sctp: off
+rx-checksum: off
+*** r2 data-plane mode: threads
+Actual changes:
+tx-scatter-gather: off
+tx-checksum-ip-generic: off
+tx-scatter-gather-fraglist: off
+tx-generic-segmentation: off [not requested]
+tx-tcp-segmentation: off [not requested]
+tx-tcp-ecn-segmentation: off [not requested]
+tx-tcp-mangleid-segmentation: off [not requested]
+tx-tcp6-segmentation: off [not requested]
+tx-udp-segmentation: off [not requested]
+tx-checksum-sctp: off
+rx-checksum: off
+Actual changes:
+tx-scatter-gather: off
+tx-checksum-ip-generic: off
+tx-scatter-gather-fraglist: off
+tx-generic-segmentation: off [not requested]
+tx-tcp-segmentation: off [not requested]
+tx-tcp-ecn-segmentation: off [not requested]
+tx-tcp-mangleid-segmentation: off [not requested]
+tx-tcp6-segmentation: off [not requested]
+tx-udp-segmentation: off [not requested]
+tx-checksum-sctp: off
+rx-checksum: off
+Actual changes:
+tx-scatter-gather: off
+tx-checksum-ip-generic: off
+tx-scatter-gather-fraglist: off
+tx-generic-segmentation: off [not requested]
+tx-tcp-segmentation: off [not requested]
+tx-tcp-ecn-segmentation: off [not requested]
+tx-tcp-mangleid-segmentation: off [not requested]
+tx-tcp6-segmentation: off [not requested]
+tx-udp-segmentation: off [not requested]
+tx-checksum-sctp: off
+rx-checksum: off
+*** r3 data-plane mode: threads
+Actual changes:
+tx-scatter-gather: off
+tx-checksum-ip-generic: off
+tx-scatter-gather-fraglist: off
+tx-generic-segmentation: off [not requested]
+tx-tcp-segmentation: off [not requested]
+tx-tcp-ecn-segmentation: off [not requested]
+tx-tcp-mangleid-segmentation: off [not requested]
+tx-tcp6-segmentation: off [not requested]
+tx-udp-segmentation: off [not requested]
+tx-checksum-sctp: off
+rx-checksum: off
+Actual changes:
+tx-scatter-gather: off
+tx-checksum-ip-generic: off
+tx-scatter-gather-fraglist: off
+tx-generic-segmentation: off [not requested]
+tx-tcp-segmentation: off [not requested]
+tx-tcp-ecn-segmentation: off [not requested]
+tx-tcp-mangleid-segmentation: off [not requested]
+tx-tcp6-segmentation: off [not requested]
+tx-udp-segmentation: off [not requested]
+tx-checksum-sctp: off
+rx-checksum: off
+Actual changes:
+tx-scatter-gather: off
+tx-checksum-ip-generic: off
+tx-scatter-gather-fraglist: off
+tx-generic-segmentation: off [not requested]
+tx-tcp-segmentation: off [not requested]
+tx-tcp-ecn-segmentation: off [not requested]
+tx-tcp-mangleid-segmentation: off [not requested]
+tx-tcp6-segmentation: off [not requested]
+tx-udp-segmentation: off [not requested]
+tx-checksum-sctp: off
+rx-checksum: off
+*** r4 data-plane mode: threads
+Actual changes:
+tx-scatter-gather: off
+tx-checksum-ip-generic: off
+tx-scatter-gather-fraglist: off
+tx-generic-segmentation: off [not requested]
+tx-tcp-segmentation: off [not requested]
+tx-tcp-ecn-segmentation: off [not requested]
+tx-tcp-mangleid-segmentation: off [not requested]
+tx-tcp6-segmentation: off [not requested]
+tx-udp-segmentation: off [not requested]
+tx-checksum-sctp: off
+rx-checksum: off
+Actual changes:
+tx-scatter-gather: off
+tx-checksum-ip-generic: off
+tx-scatter-gather-fraglist: off
+tx-generic-segmentation: off [not requested]
+tx-tcp-segmentation: off [not requested]
+tx-tcp-ecn-segmentation: off [not requested]
+tx-tcp-mangleid-segmentation: off [not requested]
+tx-tcp6-segmentation: off [not requested]
+tx-udp-segmentation: off [not requested]
+tx-checksum-sctp: off
+rx-checksum: off
+Actual changes:
+tx-scatter-gather: off
+tx-checksum-ip-generic: off
+tx-scatter-gather-fraglist: off
+tx-generic-segmentation: off [not requested]
+tx-tcp-segmentation: off [not requested]
+tx-tcp-ecn-segmentation: off [not requested]
+tx-tcp-mangleid-segmentation: off [not requested]
+tx-tcp6-segmentation: off [not requested]
+tx-udp-segmentation: off [not requested]
+tx-checksum-sctp: off
+rx-checksum: off
+*** Running HIPLS on r1 (threads mode)
+*** Running HIPLS on r2 (threads mode)
+*** Running HIPLS on r3 (threads mode)
+*** Running HIPLS on r4 (threads mode)
+
+Lab: Linux-6.12.76-linuxkit-aarch64-with-glibc2.36, Python 3.11.2, PyCryptodome 4.8.0, 8 CPUs
+iperf	2.1.8+dfsg-1
+mininet	2.3.0-1
+openvswitch-switch	3.1.0-2+deb12u1
+TCP 192.168.1.100 -> 192.168.1.101, 21 rounds of 10s
+PING 192.168.1.101 (192.168.1.101) 56(84) bytes of data.
+64 bytes from 192.168.1.101: icmp_seq=2 ttl=64 time=3.76 ms
+64 bytes from 192.168.1.101: icmp_seq=1 ttl=64 time=1043 ms
+64 bytes from 192.168.1.101: icmp_seq=3 ttl=64 time=4.35 ms
+
+--- 192.168.1.101 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2046ms
+rtt min/avg/max/mdev = 3.759/350.223/1042.556/489.553 ms, pipe 2
+PING 192.168.1.101 (192.168.1.101) 56(84) bytes of data.
+64 bytes from 192.168.1.101: icmp_seq=1 ttl=64 time=2.19 ms
+64 bytes from 192.168.1.101: icmp_seq=2 ttl=64 time=1.71 ms
+64 bytes from 192.168.1.101: icmp_seq=3 ttl=64 time=1.72 ms
+
+--- 192.168.1.101 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2005ms
+rtt min/avg/max/mdev = 1.711/1.872/2.189/0.223 ms
+Provider sample: 16:57:35.192676 IP 192.168.3.1 > 192.168.3.2: ESP(spi=0xad83aab4,seq=0xe), length 168
+CSV,round,started_utc,client_port,bytes,sender_interval_s,sender_bps,receiver_interval_s,receiver_bps
+CSV,1,2026-12-28T16:57:37.503+00:00,33168,90177596,0.0-10.0,71816939,0.0-10.0,71864156
+CSV,2,2026-12-28T16:57:47.578+00:00,34002,74186812,0.0-10.1,58852213,0.0-10.1,58938296
+CSV,3,2026-12-28T16:57:57.669+00:00,59680,54132796,0.0-10.1,42851874,0.0-10.1,42904462
+CSV,4,2026-12-28T16:58:07.798+00:00,51344,76677180,0.0-10.0,61062122,0.0-10.0,61071314
+CSV,5,2026-12-28T16:58:17.859+00:00,43736,95813692,0.0-10.1,76242514,0.0-10.0,76317788
+CSV,6,2026-12-28T16:58:27.927+00:00,37014,76939324,0.0-10.0,61293517,0.0-10.0,61389189
+CSV,7,2026-12-28T16:58:37.993+00:00,57622,96600124,0.0-10.1,76854395,0.0-10.0,76897618
+CSV,8,2026-12-28T16:58:48.069+00:00,40174,94371900,0.0-10.1,75058174,0.0-10.0,75127516
+CSV,9,2026-12-28T16:58:58.139+00:00,46958,93847612,0.0-10.1,74667812,0.0-10.1,74679183
+CSV,10,2026-12-28T16:59:08.217+00:00,45822,96337980,0.0-10.1,76579646,0.0-10.1,76651293
+CSV,11,2026-12-28T16:59:18.296+00:00,57222,95813692,0.0-10.1,76119268,0.0-10.1,76197381
+CSV,12,2026-12-28T16:59:28.387+00:00,36264,92536892,0.0-10.1,73576883,0.0-10.1,73630231
+CSV,13,2026-12-28T16:59:38.469+00:00,43832,92012604,0.0-10.1,73176148,0.0-10.0,73266149
+CSV,14,2026-12-28T16:59:48.534+00:00,38048,89391164,0.0-10.1,71147517,0.0-10.0,71161840
+CSV,15,2026-12-28T16:59:58.606+00:00,56958,90570812,0.0-10.1,72047914,0.0-10.0,72129965
+CSV,16,2026-12-28T17:00:08.667+00:00,55982,91488316,0.0-10.1,72712878,0.0-10.1,72743737
+CSV,17,2026-12-28T17:00:18.746+00:00,55898,88473660,0.0-10.1,70301852,0.0-10.1,70373177
+CSV,18,2026-12-28T17:00:28.827+00:00,34930,85196860,0.0-10.1,67770417,0.0-10.1,67775646
+CSV,19,2026-12-28T17:00:38.904+00:00,35124,88342588,0.0-10.0,70341306,0.0-10.0,70404561
+CSV,20,2026-12-28T17:00:48.975+00:00,36842,90570812,0.0-10.0,72145457,0.0-10.0,72192267
+CSV,21,2026-12-28T17:00:59.034+00:00,44630,89784380,0.0-10.1,71302170,0.0-10.1,71347081
+r1 completed ESP rekeys: 0, errors: 0, critical: 0
+r2 completed ESP rekeys: 0, errors: 0, critical: 0
+r3 completed ESP rekeys: 0, errors: 0, critical: 0
+r4 completed ESP rekeys: 0, errors: 0, critical: 0
+Completed 21 paired reports
+*** Stopping 1 controllers
+c0 
+*** Stopping 12 links
+............
+*** Stopping 5 switches
+s1 s2 s3 s4 s1000 
+*** Stopping 8 hosts
+h1 h2 h3 h4 r1 r2 r3 r4 
+*** Done
