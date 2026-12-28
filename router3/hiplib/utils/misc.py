@@ -113,8 +113,11 @@ class Math():
 
 	@staticmethod
 	def square_and_multiply(base, power, modulus):
+		if power == 0:
+			return 1 % modulus
+
 		bits = Math.to_bit_array(power, False)
-		result = base
+		result = base % modulus
 		for i in range(len(bits) - 1, 0, -1):
 			result = (result * result) % modulus
 			if bits[i - 1] == 1:
