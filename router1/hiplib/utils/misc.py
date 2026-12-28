@@ -19,7 +19,7 @@ import sys
 import os
 sys.path.append(os.getcwd())
 
-from math import log, ceil, floor
+from math import ceil
 from binascii import hexlify, unhexlify
 import logging
 from os import urandom
@@ -98,7 +98,7 @@ class Math():
 
 	@staticmethod
 	def num_bits(n):
-		return floor(log(n, 2)) + 1
+		return n.bit_length()
 
 	@staticmethod
 	def to_bit_array(n, reverse = True):
