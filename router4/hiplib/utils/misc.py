@@ -43,6 +43,9 @@ class ECPoint():
 			return ECPoint(P.get_x(), P.get_y())
 		elif isinstance(P, ECPointInf):
 			return ECPoint(self.get_x(), self.get_y())
+		# Check inverses before doubling, including points with y = 0.
+		if P.get_x() == self.x and (self.y + P.get_y()) % modulus == 0:
+			return ECPointInf()
 		if P.get_x() == self.x and P.get_y() == self.y:
 			y1 = self.y
 			x1 = self.x
@@ -51,9 +54,7 @@ class ECPoint():
 			x3 = (beta*beta - 2*x1) % modulus
 			y3 = (beta * (x1-x3) - y1) % modulus
 			return ECPoint(x3, y3)
-		elif P.get_x() == self.x and P.get_y() == -self.y:
-			return ECPointInf()
-		elif P.get_x() != self.x or P.get_y() != self.y:
+		else:
 			y1 = self.y
 			x1 = self.x
 			y2 = P.get_y()
